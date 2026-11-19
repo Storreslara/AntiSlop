@@ -66,7 +66,7 @@ Assumptions: rejections and amendments are recorded (owner-confirmed). Escaped-d
 
 ## Units
 
-Order: U1 → U2 → U3 → il-harden → U5 → U6 → U7 → U8 → U9 → U10. U4 needs only U1's code, but its contract's regression criterion expects cases `(il-1)`-`(il-10)`, so it lands at any point after il-harden, or is dropped, without affecting the others (corrected 2026-11-19 in the consistency pass). Every unit edits the same suite and `CHANGELOG.md`, so units run one at a time. Every new check lives in one registered suite, `tests/improvement-ledger.test.sh`. U1 registers it, and later units append cases *above* its `failures > 0` exit. Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, with no version bump (P3 is per release). `.claude/` copies change only through `node bin/cli.js --update --force-render`.
+Order: U1 → U2 → U3 → il-harden → U4 → il-advpass → U5 → U6 → U7 → U8 → U9 → U10. U4 needs only U1's code, but its contract's regression criterion expects cases `(il-1)`-`(il-10)`, so it lands at any point after il-harden, or is dropped, without affecting the others (corrected 2026-11-19 in the consistency pass). Every unit edits the same suite and `CHANGELOG.md`, so units run one at a time. Every new check lives in one registered suite, `tests/improvement-ledger.test.sh`. U1 registers it, and later units append cases *above* its `failures > 0` exit. Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, with no version bump (P3 is per release). `.claude/` copies change only through `node bin/cli.js --update --force-render`.
 
 Lane is the expected result of `bin/unit-size.sh <id> --contract <path>` run by the orchestrator. `full` follows from a sensitive path. Criteria that only run an existing suite (`tests/validate.sh`, `tests/unit-outcomes.test.js`, the session-start tests) are non-targeted regression gates and carry no mutation line. Every targeted criterion carries one, and each suite case `(il-n)` sits above the suite's `failures > 0` exit so it can fail. Commands that run `bin/cli.js` set `HOME=$(mktemp -d)` so the host's own config cannot satisfy them.
 
@@ -121,6 +121,9 @@ Acceptance:
 - AC2. `(il-12)`: under `enforce` or an absent key, it exits 0 and writes nothing. Mutation: ignore the mode and it FAILs.
 - AC3. `grep -c 'improvement-ledger.js advisory' agents/reviewer.md` prints `1`, and `grep -c '^## Amendment (2026-11' docs/adr/0038-review-gating-runtime-switch.md` prints `2`.
 - AC4. `bash tests/validate.sh` exits 0.
+
+### il-advpass (lane full: `agents/reviewer.md`; owner-approved 2026-11-19)
+Affected files: `bin/improvement-ledger.js`, `agents/reviewer.md`, `tests/improvement-ledger.test.sh`, `CHANGELOG.md`. `advisory` PASS takes no class (omitted, `''`, `none`); FAIL still needs one. Acceptance: cases `(ilp-1)`-`(ilp-4)`, per the contract.
 
 ### U5 `il-export` (lane small)
 Affected files: `bin/improvement-ledger.js` (`export`), `templates/persona-config.schema.json` (`improvementLedger.export`, boolean, default false), `tests/improvement-ledger.test.sh`, `CHANGELOG.md`.
@@ -197,6 +200,7 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 - [`contracts/il-gates.md`](crsi-memory/contracts/il-gates.md): written, lane small
 - [`contracts/il-harden.md`](crsi-memory/contracts/il-harden.md): written, lane small
 - [`contracts/il-advisory.md`](crsi-memory/contracts/il-advisory.md): written, lane full
+- [`contracts/il-advpass.md`](crsi-memory/contracts/il-advpass.md): written, lane full
 - [`contracts/il-export.md`](crsi-memory/contracts/il-export.md): written, lane small
 - [`contracts/il-propose.md`](crsi-memory/contracts/il-propose.md): written, lane small
 - [`contracts/il-rescore.md`](crsi-memory/contracts/il-rescore.md): written, lane small
@@ -206,7 +210,7 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 
 Criteria scripts: [`criteria/il-ledger-parity.sh`](crsi-memory/criteria/il-ledger-parity.sh) is written. Running it at HEAD prints `parity: 356 lines`, and a simulated `CLASSES` mutation makes `cmp` differ (both measured 2026-11-19). [`criteria/il-docs.sh`](crsi-memory/criteria/il-docs.sh) is written. At HEAD it prints `0` and exits 1; on a scratch fixture holding all six literals it prints `6`, and six single mutations (a renamed subcommand, an added one, `Bash` in `tools:`, a `memory:` line, a bare `git apply`, `never applies` moved out of Loop C) each print `5` (measured 2026-11-19).
 
-Recommended dispatch, strictly serial: U1 → U2 → U3 → il-harden → U4 (optional) → U5 → U6 → U7 → U8 → U9 → U10.
+Recommended dispatch, strictly serial: U1 → U2 → U3 → il-harden → U4 → il-advpass → U5 → U6 → U7 → U8 → U9 → U10.
 
 ## Scribe update hint
 
