@@ -232,7 +232,7 @@ printf '%s\n' '{"ts":"t1","plugin_version":"1","gating_mode":"off","totals":{"un
 mkdir -p "${EP:?}/.claude/improvement-ledger"; cp "$EH/sig.jsonl" "${EP:?}/.claude/improvement-ledger/signals.jsonl"
 exp() { (cd "$EP" && HOME="$EH" node "$IL" export "$@" 2>&1); }
 EDIR="$EH/.claude/antislop-improvement-ledger"
-o1="$(exp)"; echo '{}' > "$EP/.claude/persona-config.json"; o2="$(exp)"
+o1="$(exp)"; echo '{"improvementLedger":{}}' > "$EP/.claude/persona-config.json"; o2="$(exp)"
 echo '{"improvementLedger":{"export":false}}' > "$EP/.claude/persona-config.json"; o3="$(exp)"
 if [ "$o1" = "export: off" ] && [ "$o2" = "export: off" ] && [ "$o3" = "export: off" ] && [ ! -e "$EDIR" ]; then
   ok "(il-13) export is off unless the key is true; nothing is created"
