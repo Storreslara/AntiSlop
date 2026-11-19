@@ -1,0 +1,80 @@
+# crsi-memory appendix (10 units)
+
+Companion to `plan.md`. Plan rules require these sections at 6 or more units.
+
+## Clarifications
+1. Functional scope & success criteria: Partial
+2. Domain entities / data model: Missing
+3. User interaction flow: Partial
+4. Non-functional attributes (perf, security, scale): Partial
+5. External dependencies & integrations: Partial
+6. Edge cases / failure handling: Missing
+7. Technical constraints & tradeoffs: Partial
+8. Terminology consistency: Partial
+9. Completion / acceptance signals: Missing
+
+- 2026-11-19 Functional scope & success criteria: Q Which surfaces may the optimizer propose edits to? → A: prompts, protocol block, skills, contract template, memory-to-persona moves, numeric settings tightening only; loosening only for surfaces the owner opens (owner, Q3)
+- 2026-11-19 Functional scope & success criteria: Q Where does the optimizer live? → A: plugin script collector on unit-outcomes plus an optional persona, sonnet default; `~/claude_trace` untouched (owner, Q1)
+- 2026-11-19 Domain entities / data model: Q What counts as the observed outcome? → A: field proxies plus a pre-edit prediction; held-out check for reviewer, precheck, lanes, gates and protocol (owner, Q2)
+- 2026-11-19 Domain entities / data model: Q What is an "escaped defect"? → A (self-resolved): a `fix(<id>)` commit dated after that unit's PASS; units that do not follow the convention go uncounted (plan Assumption)
+- 2026-11-19 Domain entities / data model: Q How are a gate's "caught" and "false positives" measured? → A (self-resolved): caught is a log-line count, or null when the gate writes no log; false positives are only those the owner records (D10)
+- 2026-11-19 User interaction flow: Q What triggers a run? → A: manual, plus a one-time prompt after a plugin-version change (owner, Q7)
+- 2026-11-19 User interaction flow: Q Are rejections recorded? → A: yes, with the owner's reason (owner confirmed the assumption)
+- 2026-11-19 Non-functional attributes (perf, security, scale): Q What is the privacy boundary? → A: opt-in user-level store on this machine, outcome-style fields only (owner, Q5)
+- 2026-11-19 Non-functional attributes (perf, security, scale): Q Does the optimizer read the whole ledger, as the paper's does? → A (self-resolved): no; `digest --max-bytes` caps what it reads (the paper reports no token cost)
+- 2026-11-19 External dependencies & integrations: Q `scripts/unit-outcomes.js` is repo-only, so how is the collector "built on" it in installed projects? → A (self-resolved): extract its marker and class logic into the shipped `bin/outcome-classes.js` (D3)
+- 2026-11-19 Edge cases / failure handling: Q What happens under review gating off, which writes no `.fail`? → A: advisory outcome records go to a separate ledger file, never `.fail` (owner, Q6)
+- 2026-11-19 Edge cases / failure handling: Q What if too few units follow an edit? → A (self-resolved): `inconclusive` (D5)
+- 2026-11-19 Technical constraints & tradeoffs: Q Should the optimizer be a skill or a persona? → A (self-resolved): a persona with `Read, Grep, Glob` only, because a skill inherits its invoker's tools (D8)
+- 2026-11-19 Technical constraints & tradeoffs: Q Do edits target canonical sources or a project's copies? → A: canonical; a project-specific edit is recorded as an intended divergence (owner, Q4)
+- 2026-11-19 Terminology consistency: Q "Harness" in the request collides with CONTEXT.md's Harness (Claude Code itself). Which term should the plan use? → A: "persona-system edit"; "improvement ledger" replaces "universal memory" (coordinator)
+- 2026-11-19 Completion / acceptance signals: Q What proves the optimizer can never apply an edit? → A (self-resolved): tools exactly `Read, Grep, Glob`, no `memory:` line, and no bare `git apply` (U8 AC1, AC4); every subcommand leaves the tracked tree clean (U6 AC6)
+- 2026-11-19 Completion / acceptance signals: Q Should the rest of the paper be read before the spec is final? → A: read in full (owner, Q6 of round 0)
+
+## Constitution check (.claude/constitution.md v1.2.0)
+- P1 "Verify, don't assume": satisfied. Brief claims were re-measured. U1 AC1 was changed after measuring that a direct snapshot `cmp` fails at baseline.
+- P2 "Prefer deterministic scripts over LLM re-derivation": satisfied. Collection, verdicts, classification and export are all done by `bin/improvement-ledger.js`; the persona only drafts text.
+- P3 "Version-stamp discipline": satisfied. Each unit adds an `[Unreleased]` bullet. The bump belongs to the release, outside this plan.
+- P5 "`tests/validate.sh` is the merge gate": satisfied. U1 registers the suite; full-lane units end on `validate.sh`.
+- (SHOULD) P4 "Optional personas degrade gracefully": U8 adds no unconditional reference to `improvement-optimizer` in shared prose. The command names the persona and says to install it if it is absent.
+
+## Self-check
+- CHK1: Does every Goal clause G1-G11 map to at least one unit criterion? — PASS (mapping in the Goal list; G11 maps to U6 AC4)
+- CHK2: Do D7 and U6 AC2 agree on what happens to a `closed` path? — PASS (both refuse it)
+- CHK3: Is the escaped-defect definition the same in D4, D6 and U2 AC2? — PASS
+- CHK4: Do D9 and U4 AC1 agree that `fail-count.sh` ignores advisory records? — PASS
+- CHK5: Is "proposal-only" backed by a runnable criterion rather than prose? — PASS (U8 AC1, U8 AC4, U6 AC6)
+- CHK6: Does every targeted criterion carry a mutation line? — FAIL (missing) — revised in place (U1 AC3, U6 AC4, U7 AC1, U8 AC3 gained one; the Units preamble now names the non-targeted suite gates)
+- CHK7: Could U1 AC1 pass or fail independent of the change? — FAIL (ambiguous) — revised in place (a direct snapshot `cmp` already fails at baseline; it is now a baseline-against-HEAD parity script)
+- CHK8: Is U9 AC2's "unchanged output" checkable without a baseline capture? — FAIL (ambiguous) — revised in place (now asserts the absence of the substring and of the directory)
+- CHK9: Does criterion U1 AC4 (`tests/validate.sh`) still fail under its own `mutation:` line, given unit 262's recorded class host and unit gh317's class vacuous? — PASS (non-targeted gate per the Units preamble; vacuity is covered by the targeted `(il-n)` cases placed above `failures > 0`)
+- CHK10: Same question for U4 AC4 and U8 AC5 (`tests/validate.sh`), given units gh413 and gh409 (vacuous, host)? — PASS (same answer as CHK9)
+- CHK11: Does criterion U1 AC1 (`scripts/unit-outcomes.js`) still fail under its own `mutation:` line, given unit gh441's recorded class host? — PASS (the parity script pins `--transcripts` to an empty dir and sets `GH_BIN=false`, so host state cannot differ between the two sides)
+- CHK12: Does criterion U1 AC3 and U8 AC3 (`bin/cli.js`) still fail under its own `mutation:` line, given unit gh348-4's recorded class host? — PASS (revised to `HOME=$(mktemp -d)`)
+- CHK13: Does criterion U4 AC3 (`agents/reviewer.md`, ADR-0038) still fail under its own `mutation:` line, given unit gh307's recorded class vacuous? — PASS (both greps fail at baseline: the reviewer currently has 0 matches and the ADR has 1 amendment, measured 2026-11-19)
+- CHK14: Does criterion U4 AC1 (`bin/fail-count.sh`) still fail under its own `mutation:` line, given unit 262's recorded class host? — PASS (the mutation writes `.fail`, so `fail-count` prints 1)
+- CHK15: Does criterion U9 AC3 (session-start tests) still fail under its own `mutation:` line, given unit mw-step1's recorded class vacuous? — PASS (non-targeted; U9's targeted cases are il-27 and il-28)
+- CHK16: Does criterion U3 AC1 (`hooks/hooks.json`) still fail under its own `mutation:` line, given unit gh418's recorded class vacuous? — PASS (set equality is computed from `hooks.json` at test time, not from a pinned count)
+
+The replay source is `docs/audits/unit-outcomes/2026-10-06.jsonl`. 63 units have class vacuous or host and a final commit. Many of them carry baseline..final ranges spanning hundreds of commits, so the intersection is coarse; one representative unit is cited per criterion.
+
+Advisory ubiquitous-language pass on the draft:
+- Lens 1: "advisory" now names two things. The **advisory verdict** is the reviewer's message; the **advisory outcome record** is the ledger line. Kept distinct (Scribe hint).
+- Lens 2: none found.
+- Lens 3: eight new terms, listed in the Scribe hint.
+
+## Marker-notes sweep
+`bash bin/marker-audit.sh . --notes --surface=<path>` was run for `bin/cli.js`, `agents/reviewer.md`, `hooks/scripts/session-start.sh` and `scripts/unit-outcomes.js`; the sweep was still running for the rest at writing time. On `bin/cli.js`: `spec=0`, `code=5`, `untagged=4`. Every untagged line names an already-dispatched unit (127, 144, 145, 148, 163), so none is a required input. No `NOTE[spec]` line was returned. This is best-effort only (`.claude/reviewed/` is untracked).
+
+Prior FAIL screen: no unit re-scopes an existing one. 186 `.fail` records exist; none has a `crsi`/`il-` task id (`ls .claude/reviewed | grep -c '^il-'` = 0).
+
+## PRD mapping (publish deferred)
+- Problem Statement: Goal
+- Solution: Decisions
+- User Stories: U1-U10
+- Implementation Decisions: Constitution check
+- Testing Decisions: the unit AC lines
+- Out of Scope: no gate changes; no auto-apply; no cross-user sharing; `~/claude_trace` untouched
+- Further Notes: this appendix
+
+Publishing to the GitHub tracker (`issueTracker`) is **not done**: this spawn may write only under `docs/plans/crsi-memory/`. The orchestrator may publish it, or route it to a spawn that is allowed to.
