@@ -21,9 +21,13 @@ function violations(ledger) {
   if (!ledger || typeof ledger.aliases !== 'object' || ledger.aliases === null) v.push('aliases must be an object');
   if (!ledger || !Array.isArray(ledger.problems)) { v.push('problems must be an array'); return v; }
   ledger.problems.forEach((p, i) => {
+    if (!p || typeof p !== 'object') { v.push(`problems[${i}]: must be an object`); return; }
     if (typeof p.name !== 'string' || !p.name) v.push(`problems[${i}]: name required`);
-    (p.attempts || []).forEach((a, j) => {
-      if (typeof a.predicted !== 'string' || !a.predicted) v.push(`problems[${i}].attempts[${j}]: predicted required`);
+    if (p.attempts === undefined) return;
+    if (!Array.isArray(p.attempts)) { v.push(`problems[${i}].attempts: must be an array`); return; }
+    p.attempts.forEach((a, j) => {
+      if (!a || typeof a !== 'object') v.push(`problems[${i}].attempts[${j}]: must be an object`);
+      else if (typeof a.predicted !== 'string' || !a.predicted) v.push(`problems[${i}].attempts[${j}]: predicted required`);
     });
   });
   long('ledger', ledger);
@@ -34,14 +38,36 @@ function load(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fail(`cannot read ${file}: ${e.message}`); }
 }
 
-function save(ledger) {
-  fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
-  fs.writeFileSync(LEDGER, `${JSON.stringify(ledger)}\n`);
+function gitToplevel() {
+  try { return execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; }
 }
 
-function init() {
-  if (fs.existsSync(LEDGER)) fail(`${LEDGER} already exists`);
-  save({ next_id: 1, aliases: {}, problems: [] });
+// Splits `--project <dir>` out of args; root is that dir, else the git toplevel, else the cwd.
+function parseArgs(args) {
+  const i = args.indexOf('--project');
+  if (i < 0) return { root: gitToplevel() || process.cwd(), rest: args };
+  if (!args[i + 1]) fail('--project needs a directory');
+  return { root: args[i + 1], rest: args.filter((_, k) => k !== i && k !== i + 1) };
+}
+
+const ledgerFile = (root) => path.join(root, LEDGER);
+
+function loadLedger(root) {
+  const ledger = load(ledgerFile(root));
+  const v = violations(ledger);
+  if (v.length) fail(v.join('; '));
+  return ledger;
+}
+
+function save(root, ledger) {
+  fs.mkdirSync(path.dirname(ledgerFile(root)), { recursive: true });
+  fs.writeFileSync(ledgerFile(root), `${JSON.stringify(ledger)}\n`);
+}
+
+function init(...args) {
+  const { root } = parseArgs(args);
+  if (fs.existsSync(ledgerFile(root))) fail(`${ledgerFile(root)} already exists`);
+  save(root, { next_id: 1, aliases: {}, problems: [] });
 }
 
 function validate(file) {
@@ -50,9 +76,11 @@ function validate(file) {
   if (v.length) fail(v.join('; '));
 }
 
-function openProblem(name) {
+function openProblem(...args) {
+  const { root, rest: [name] } = parseArgs(args);
   if (!name) fail('usage: open-problem "<root cause>"');
-  const ledger = load(LEDGER);
+  const ledger = loadLedger(root);
+  ledger.aliases = Object.assign(Object.create(null), ledger.aliases);
   if (Object.prototype.hasOwnProperty.call(ledger.aliases, name)) {
     process.stdout.write(`${ledger.aliases[name]}\n`);
     return;
@@ -63,7 +91,7 @@ function openProblem(name) {
   ledger.aliases[name] = id;
   const v = violations(ledger);
   if (v.length) fail(v.join('; '));
-  save(ledger);
+  save(root, ledger);
   process.stdout.write(`${id}\n`);
 }
 
@@ -75,7 +103,8 @@ function readConfig(project) {
 }
 
 function fixCommits(project) {
-  const out = execFileSync('git', ['log', '--format=%ct%x09%s'], { cwd: project, encoding: 'utf8' });
+  let out;
+  try { out = execFileSync('git', ['log', '--format=%ct%x09%s'], { cwd: project, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; }
   return out.split('\n').filter(Boolean).map((l) => { const i = l.indexOf('\t'); return { ms: Number(l.slice(0, i)) * 1000, subject: l.slice(i + 1) }; });
 }
 
@@ -93,7 +122,7 @@ function unitRow(id, u, commits) {
   const tier = last && /^tier: (\S+)/m.exec(last.text);
   const stamps = u.blocks.map((b) => b.ts).concat(u.passTs || []).sort((a, b) => Date.parse(a) - Date.parse(b));
   const passMs = Date.parse(u.passTs);
-  const escaped = u.passTs ? commits.filter((c) => c.subject.startsWith(`fix(${id})`) && c.ms > passMs).length : 0;
+  const escaped = u.passTs && commits ? commits.filter((c) => c.subject.startsWith(`fix(${id})`) && c.ms > passMs).length : 0;
   return {
     escaped,
     row: { id, first_ts: stamps[0] || null, pass_ts: u.passTs, fail_blocks: u.blocks.length, fail_classes: failClasses(u.blocks), tier: tier ? tier[1] : null, refutation: refutation(u.blocks) },
@@ -101,9 +130,7 @@ function unitRow(id, u, commits) {
 }
 
 function collect(...args) {
-  const i = args.indexOf('--project');
-  const project = i >= 0 ? args[i + 1] : execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  if (!project) fail('usage: collect [--project <dir>]');
+  const { root: project } = parseArgs(args);
   const reviewed = path.join(project, '.claude', 'reviewed');
   const markers = fs.existsSync(reviewed) ? readMarkers(reviewed) : {};
   const commits = fixCommits(project);
@@ -116,7 +143,7 @@ function collect(...args) {
     fail_blocks: units.reduce((n, u) => n + u.fail_blocks, 0),
     cap_hit: units.filter((u) => u.fail_blocks >= 2).length,
     overturned: fs.existsSync(reviewed) ? fs.readdirSync(reviewed).filter((n) => n.endsWith('.fail.overturned')).length : 0,
-    escaped_defects: built.reduce((n, b) => n + b.escaped, 0),
+    escaped_defects: commits === null ? null : built.reduce((n, b) => n + b.escaped, 0),
   };
   const dir = path.join(project, '.claude', 'improvement-ledger');
   fs.mkdirSync(dir, { recursive: true });
@@ -131,42 +158,44 @@ const GATES = [
   { gate: 'harness-integrity-gate.sh', rationale: 'The harness control surface must not be edited by a gated persona.', should_catch: 'A Write or Edit into the harness control surface.', log_source: RA },
   { gate: 'human-decision-gate.sh', rationale: 'Retired stub kept for A/B parity; allows every call.', should_catch: 'Nothing: the gate is retired.', log_source: null },
   { gate: 'lint-on-edit.sh', rationale: 'Lint problems should surface at edit time, not at review.', should_catch: 'An edit that introduces a lint failure.', log_source: null },
-  { gate: 'microworld-rerun.sh', rationale: 'Edits under a microworld bundle must re-run its checks.', should_catch: 'A microworld edit with no re-run.', log_source: 'microworld-audit.log' },
+  { gate: 'microworld-rerun.sh', rationale: 'Edits under a microworld bundle must re-run its checks.', should_catch: 'A microworld edit with no re-run.', log_source: null },
   { gate: 'protected-paths.sh', rationale: 'Configured protected paths must not be written.', should_catch: 'A Write or Edit to a protected path.', log_source: null },
   { gate: 'reviewed-path-gate.sh', rationale: 'Only the reviewer may write review markers under .claude/reviewed.', should_catch: 'A non-reviewer Write or Edit into .claude/reviewed.', log_source: RA },
   { gate: 'reviewer-route-gate.sh', rationale: 'Only the orchestrator routes to the reviewer, one unit at a time.', should_catch: 'A writer messaging the reviewer, or a second unit dispatched mid-review.', log_source: null },
   { gate: 'session-start.sh', rationale: 'Record the session start HEAD and project state for later gates.', should_catch: 'A session that starts without its baseline recorded.', log_source: null },
   { gate: 'stop-gate.sh', rationale: 'A turn must not end with a red suite, no status, or an unreviewed unit.', should_catch: 'A stop with failing tests or a completed unit awaiting review.', log_source: null },
-  { gate: 'task-gate.sh', rationale: 'An impl task may complete only with a reviewer PASS marker.', should_catch: 'A task completion with no PASS marker.', log_source: RA },
+  { gate: 'task-gate.sh', rationale: 'An impl task may complete only with a reviewer PASS marker.', should_catch: 'A task completion with no PASS marker.', log_source: null },
   { gate: 'writer-scope-gate.sh', rationale: 'A writer must edit only the files its contract lists.', should_catch: 'A commit touching a path outside the unit scope.', log_source: null },
 ];
 const GATE_FP = path.join('.claude', 'improvement-ledger', 'gate-fp.jsonl');
 
-function countLines(file, needle) {
-  try { return fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.includes(needle)).length; } catch (e) { return 0; }
+function countLines(file, keep) {
+  try { return fs.readFileSync(file, 'utf8').split('\n').filter(keep).length; } catch (e) { return 0; }
 }
 
+const deniedBy = (gate) => (l) => { const f = l.split(' '); return (f[1] === 'denied' || f[1] === 'grant-denied') && f[2] === `hook=${gate}`; };
+
 function gates(...args) {
-  const i = args.indexOf('--project');
-  const project = i >= 0 ? args[i + 1] : '.';
+  const { root: project } = parseArgs(args);
   const rows = GATES.map((g) => ({
     ...g,
-    caught: g.log_source ? countLines(path.join(project, '.claude', g.log_source), g.gate.replace(/\.sh$/, '')) : null,
-    false_positives: countLines(path.join(project, GATE_FP), `"gate":"${g.gate}"`),
+    caught: g.log_source ? countLines(path.join(project, '.claude', g.log_source), deniedBy(g.gate.replace(/\.sh$/, ''))) : null,
+    false_positives: countLines(path.join(project, GATE_FP), (l) => l.includes(`"gate":"${g.gate}"`)),
   }));
   if (args.includes('--json')) { process.stdout.write(`${JSON.stringify(rows)}\n`); return; }
   rows.forEach((r) => process.stdout.write(`${r.gate}\tcaught=${r.caught === null ? 'null' : r.caught}\tfalse_positives=${r.false_positives}\t${r.rationale}\n`));
 }
 
-function gateFp(gate, ref, ...rest) {
+function gateFp(...args) {
+  const { root, rest: [gate, ref, ...rest] } = parseArgs(args);
   const usage = (m) => { process.stderr.write(`improvement-ledger.js: ${m}\n`); process.exit(2); };
   const i = rest.indexOf('--reason');
   const reason = i >= 0 ? rest[i + 1] : undefined;
   if (!gate || !ref || !reason) usage('usage: gate-fp <gate> <ref> --reason "<text>"');
   if (!GATES.some((g) => g.gate === gate)) usage(`unknown gate ${gate}`);
   if (Buffer.byteLength(reason) > MAX_BYTES) usage(`reason over ${MAX_BYTES} bytes`);
-  fs.mkdirSync(path.dirname(GATE_FP), { recursive: true });
-  fs.appendFileSync(GATE_FP, `${JSON.stringify({ ts: new Date().toISOString(), gate, ref, reason })}\n`);
+  fs.mkdirSync(path.dirname(path.join(root, GATE_FP)), { recursive: true });
+  fs.appendFileSync(path.join(root, GATE_FP), `${JSON.stringify({ ts: new Date().toISOString(), gate, ref, reason })}\n`);
 }
 
 const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp };

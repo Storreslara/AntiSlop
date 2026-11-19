@@ -87,5 +87,59 @@ if [ "$r1$r2$r3" = 222 ] && [ ! -e "$GF" ]; then
   else bad "(il-10) gate-fp rejects bad input with exit 2 and appends a valid line"; fi
 else bad "(il-10) gate-fp rejects bad input with exit 2 and appends a valid line"; fi
 
+hv=ok
+for body in 'null' '{"name":"p","attempts":"x"}' '{"name":"p","attempts":[null]}'; do
+  echo "{\"next_id\":2,\"aliases\":{},\"problems\":[$body]}" > hv.json
+  out="$(node "$IL" validate hv.json 2>&1)"; rc=$?
+  { [ "$rc" = 1 ] && grep -q 'problems\[0\]' <<<"$out" && ! grep -q TypeError <<<"$out"; } || hv=bad
+done
+if [ "$hv" = ok ]; then ok "(ilh-1) validate reports null problem, non-array attempts and null attempt without throwing"
+else bad "(ilh-1) validate reports null problem, non-array attempts and null attempt without throwing"; fi
+
+HP="$T/hp"; mkdir -p "$HP"
+(cd "$HP" && node "$IL" init >/dev/null 2>&1; node "$IL" open-problem __proto__ >/dev/null 2>&1; node "$IL" open-problem __proto__ >/dev/null 2>&1)
+if [ "$(jq '.problems | length' "$HP/$L" 2>/dev/null)" = 1 ] && [ "$(jq '.aliases | has("__proto__")' "$HP/$L" 2>/dev/null)" = true ]; then
+  ok "(ilh-2) open-problem __proto__ keeps one problem and records the alias"
+else bad "(ilh-2) open-problem __proto__ keeps one problem and records the alias"; fi
+
+LG="$T/lg"; mkdir -p "$LG/.claude"
+cat > "$LG/.claude/review-audit.log" <<'EOF'
+2026-01-01T00:00:00Z denied hook=harness-integrity-gate set=a subject=b
+2026-01-01T00:00:01Z asked hook=harness-integrity-gate set=a subject=b
+2026-01-01T00:00:02Z completed hook=harness-integrity-gate set=a subject=b
+2026-01-01T00:00:03Z denied hook=harness-integrity-gate-x set=a subject=b
+2026-01-01T00:00:04Z defer: harness-integrity-gate reviewed-path-gate subject=denied
+2026-01-01T00:00:05Z grant-denied hook=reviewed-path-gate identity=z
+EOF
+GH="$(node "$IL" gates --json --project "$LG" 2>/dev/null)"
+hs=ok
+while read -r g; do grep -q "denied hook=${g%.sh}" "$ROOT/hooks/scripts/$g" || hs=bad; done < <(jq -r '.[] | select(.log_source != null) | .gate' <<<"$GH")
+if [ "$(jq '[.[] | select(.gate=="harness-integrity-gate.sh") | .caught][0]' <<<"$GH")" = 1 ] \
+  && [ "$(jq '[.[] | select(.gate=="reviewed-path-gate.sh") | .caught][0]' <<<"$GH")" = 1 ] && [ "$hs" = ok ]; then
+  ok "(ilh-3) caught counts only denied lines naming the gate, and each measured gate's script logs that format"
+else bad "(ilh-3) caught counts only denied lines naming the gate, and each measured gate's script logs that format"; fi
+
+CL="$T/cl"; mkdir -p "$CL/.claude/improvement-ledger"
+echo '{"next_id":"x","aliases":{},"problems":[]}' > "$CL/$L"
+before="$(cksum < "$CL/$L")"
+(cd "$CL" && node "$IL" open-problem "p" >/dev/null 2>&1); rc=$?
+if [ "$rc" = 1 ] && [ "$(cksum < "$CL/$L")" = "$before" ]; then ok "(ilh-4) open-problem on a corrupt ledger exits 1 and writes nothing"
+else bad "(ilh-4) open-problem on a corrupt ledger exits 1 and writes nothing"; fi
+
+SR="$T/sr"; mkdir -p "$SR/sub"
+git -C "$SR" init -q
+(cd "$SR/sub" && node "$IL" init && node "$IL" open-problem "p" && node "$IL" gate-fp lint-on-edit.sh r --reason x && node "$IL" collect && node "$IL" gates >/dev/null) >/dev/null 2>&1; rc=$?
+if [ "$rc" = 0 ] && [ -f "$SR/$L" ] && [ -f "$SR/.claude/improvement-ledger/gate-fp.jsonl" ] && [ -f "$SR/.claude/improvement-ledger/signals.jsonl" ] && [ ! -e "$SR/sub/.claude" ]; then
+  ok "(ilh-5) every command resolves from the git toplevel, not the cwd"
+else bad "(ilh-5) every command resolves from the git toplevel, not the cwd"; fi
+
+NG="$T/ng"; mkdir -p "$NG"
+(cd "$NG" && node "$IL" collect >/dev/null 2>&1); r1=$?
+NH="$T/nh"; mkdir -p "$NH"; git -C "$NH" init -q
+(cd "$NH" && node "$IL" collect >/dev/null 2>&1); r2=$?
+if [ "$r1$r2" = 00 ] && [ "$(jq '.totals.escaped_defects' "$NG/.claude/improvement-ledger/signals.jsonl" "$NH/.claude/improvement-ledger/signals.jsonl" 2>/dev/null | tr '\n' ' ')" = 'null null ' ]; then
+  ok "(ilh-6) collect without git history exits 0 with escaped_defects null"
+else bad "(ilh-6) collect without git history exits 0 with escaped_defects null"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
