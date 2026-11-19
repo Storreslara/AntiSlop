@@ -61,7 +61,7 @@
     ".claude/hooks/scripts/reviewed-path-gate.sh": "8baedc7bd1446386e3397b07fd4bab8b879547b3865b3f4d1468bbd6099f47cc",
     ".claude/hooks/scripts/reviewer-route-gate.sh": "84e924d9a8cb677a04ef9020f54269474de1d9ffd9937f7b94686cf282d809e4",
     ".claude/hooks/scripts/reviewer-tier.sh": "34e42a0947fe1678023c06ebe45dc58bd420903199fbe62852f5f05e237dca25",
-    ".claude/hooks/scripts/session-start.sh": "f9910ae253cd2573c3096495274b953af36eda26811f53e9ddabb8e0951170f0",
+    ".claude/hooks/scripts/session-start.sh": "aa4e0406f0d6a1f817323c3d3e52adb01e55aa96e1f4656ca5302569325761e7",
     ".claude/hooks/scripts/stop-gate.sh": "0c81b40fc4c867762e721652372a6b9ea06bdfd49023b952bd472dc6497ccde2",
     ".claude/hooks/scripts/task-gate.sh": "31ea0399f37eef3c1be9e2a22711a879c8800fa201125720d1029652d5fabeab",
     ".claude/hooks/scripts/human-decision-gate.sh": "d3a05de03068097b31907518b84c98275acf67ea0179d6d3437bc3ffa14d4137",
