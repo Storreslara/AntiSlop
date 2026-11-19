@@ -38,7 +38,7 @@ printf '%s' "$lt" | grep -q ' n=2 ' && ok "(b) ladder-tier n=2" || bad "(b) ladd
 
 # (d) no telemetry token matches a unit-outcomes FAIL class substring (read from the live table)
 d="$(node -e '
-const s = require("fs").readFileSync("scripts/unit-outcomes.js", "utf8");
+const s = require("fs").readFileSync("bin/outcome-classes.js", "utf8");
 const m = s.match(/const CLASSES = (\[[\s\S]*?\n\]);/);
 if (!m) { console.log("no-classes"); process.exit(0); }
 const C = eval(m[1]);
