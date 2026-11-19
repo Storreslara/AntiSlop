@@ -1407,6 +1407,15 @@ else
 fi
 
 echo
+echo "== tests/improvement-ledger.test.sh: improvement ledger (Bash, il-ledger) =="
+if bash tests/improvement-ledger.test.sh; then
+  echo "OK   tests/improvement-ledger.test.sh"
+else
+  echo "FAIL tests/improvement-ledger.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/lib/validate-quiet.sh: quiet-output filter of this script (Bash, ptr-u1) =="
 if bash tests/validate-quiet.test.sh; then
   echo "OK   tests/validate-quiet.test.sh"
