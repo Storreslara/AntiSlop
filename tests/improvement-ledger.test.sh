@@ -227,5 +227,30 @@ if [ "$(jq '[.units[] | select(has("source"))] | length' "$AS" 2>/dev/null)" = 2
   ok "(ila-4) only advisory rows carry a source key"
 else bad "(ila-4) only advisory rows carry a source key"; fi
 
+EH="$(mktemp -d "$T/eh.XXXX")"; EP="$(mktemp -d "$T/ep.XXXX")"; mkdir -p "${EP:?}/.claude"
+printf '%s\n' '{"ts":"t1","plugin_version":"1","gating_mode":"off","totals":{"units":1},"defects":"SECRET-DEFECT-TEXT","units":[{"id":"u","first_ts":"a","pass_ts":"b","fail_blocks":0,"fail_classes":[],"tier":"haiku","refutation":{},"escaped":0,"source":"advisory","defects":"SECRET-DEFECT-TEXT"}]}' '{"ts":"t2","plugin_version":"1","gating_mode":"off","totals":{"units":0},"units":[]}' > "$EH/sig.jsonl"
+mkdir -p "${EP:?}/.claude/improvement-ledger"; cp "$EH/sig.jsonl" "${EP:?}/.claude/improvement-ledger/signals.jsonl"
+exp() { (cd "$EP" && HOME="$EH" node "$IL" export "$@" 2>&1); }
+EDIR="$EH/.claude/antislop-improvement-ledger"
+o1="$(exp)"; echo '{}' > "$EP/.claude/persona-config.json"; o2="$(exp)"
+echo '{"improvementLedger":{"export":false}}' > "$EP/.claude/persona-config.json"; o3="$(exp)"
+if [ "$o1" = "export: off" ] && [ "$o2" = "export: off" ] && [ "$o3" = "export: off" ] && [ ! -e "$EDIR" ]; then
+  ok "(il-13) export is off unless the key is true; nothing is created"
+else bad "(il-13) export is off unless the key is true; nothing is created"; fi
+
+echo '{"improvementLedger":{"export":true}}' > "$EP/.claude/persona-config.json"
+exp >/dev/null; exp >/dev/null
+EF="$(ls "$EDIR"/*.jsonl 2>/dev/null | head -1)"
+if [ -n "$EF" ] && [ "$(wc -l < "$EF")" = 2 ] && ! grep -q SECRET-DEFECT-TEXT "$EF" \
+  && [ "$(jq -c 'keys - ["ts","plugin_version","gating_mode","totals","units"]' "$EF" | sort -u)" = '[]' ] \
+  && [ "$(jq -c '.units[] | keys - ["id","first_ts","pass_ts","fail_blocks","fail_classes","tier","refutation","escaped","source"]' "$EF" | sort -u)" = '[]' ] \
+  && [ "$(jq -r '.units[0].id' "$EF" | head -1)" = u ]; then
+  ok "(il-14) export projects onto the whitelist and rewrites each run"
+else bad "(il-14) export projects onto the whitelist and rewrites each run"; fi
+
+if [ "$(basename "$EF")" = "$(printf %s "$(realpath "$EP")" | sha256sum | cut -c1-12).jsonl" ]; then
+  ok "(il-15) export file is named by the realpath hash"
+else bad "(il-15) export file is named by the realpath hash"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
