@@ -62,5 +62,30 @@ if [ "$(wc -l < "$S")" = 1 ] && ! grep -rq SECRET-DEFECT-TEXT "$FX/.claude/impro
   ok "(il-7) signals hold no block text"
 else bad "(il-7) signals hold no block text"; fi
 
+GJ="$(cd "$ROOT" && node "$IL" gates --json --project "$FX" 2>/dev/null)"
+want="$(jq -r '[.. | objects | select(.command?) | .command | select(test("hooks/scripts/[A-Za-z0-9_.-]+\\.sh")) | capture("hooks/scripts/(?<s>[A-Za-z0-9_.-]+\\.sh)").s] | unique | .[]' "$ROOT/hooks/hooks.json")"
+got="$(jq -r '.[].gate' <<<"$GJ" 2>/dev/null | sort -u)"
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$(jq '[.[] | select((.rationale|length)==0 or (.should_catch|length)==0)] | length' <<<"$GJ")" = 0 ]; then
+  ok "(il-8) gates lists every registered hook script with rationale and should_catch"
+else bad "(il-8) gates lists every registered hook script with rationale and should_catch"; fi
+
+if [ "$(jq -c '[.[] | select(.log_source == null) | .caught] | unique' <<<"$GJ" 2>/dev/null)" = '[null]' ]; then
+  ok "(il-9) an unmeasured gate reports caught null"
+else bad "(il-9) an unmeasured gate reports caught null"; fi
+
+GF=.claude/improvement-ledger/gate-fp.jsonl
+rm -f "$GF"
+g="$(jq -r '.[0].gate' <<<"$GJ")"
+node "$IL" gate-fp "$g" ref1 >/dev/null 2>&1; r1=$?
+node "$IL" gate-fp nope.sh ref1 --reason x >/dev/null 2>&1; r2=$?
+node "$IL" gate-fp "$g" ref1 --reason "$long" >/dev/null 2>&1; r3=$?
+if [ "$r1$r2$r3" = 222 ] && [ ! -e "$GF" ]; then
+  node "$IL" gate-fp "$g" ref1 --reason "false block" >/dev/null 2>&1
+  if [ "$(jq -c '[.gate,.ref,.reason]' "$GF" 2>/dev/null)" = "[\"$g\",\"ref1\",\"false block\"]" ] && [ "$(jq -c '.ts|type' "$GF")" = '"string"' ] \
+    && [ "$(node "$IL" gates --json | jq --arg g "$g" '[.[]|select(.gate==$g)][0].false_positives')" = 1 ]; then
+    ok "(il-10) gate-fp rejects bad input with exit 2 and appends a valid line"
+  else bad "(il-10) gate-fp rejects bad input with exit 2 and appends a valid line"; fi
+else bad "(il-10) gate-fp rejects bad input with exit 2 and appends a valid line"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
