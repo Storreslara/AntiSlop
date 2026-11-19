@@ -1,7 +1,7 @@
 Unit: il-ledger
 
 ## Objective
-Plan U1, D1-D3 in `docs/plans/2026-11-19-crsi-memory.md`. Move `CLASSES`, `readMarkers` and `failClasses` out of `scripts/unit-outcomes.js` into a new shipped module `bin/outcome-classes.js`, and have unit-outcomes `require('../bin/outcome-classes.js')`. Its output must be byte-identical.
+Plan U1, D1-D3 in `docs/plans/2026-11-19-crsi-memory.md`. Move `CLASSES`, `readMarkers` and `failClasses` out of `scripts/unit-outcomes.js` into a new shipped module `bin/outcome-classes.js`, and have unit-outcomes `require('../bin/outcome-classes.js')`. Its output must be byte-identical. `tests/unit-outcomes.test.js` copies the script alone to a temp dir (era-null cutover test); also copy `bin/outcome-classes.js` to `<tmp>/bin/`.
 
 Add `bin/improvement-ledger.js` with three subcommands:
 - `init`: creates `.claude/improvement-ledger/ledger.json` as `{next_id:1, aliases:{}, problems:[]}`
@@ -16,6 +16,7 @@ No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`.
 ## Affected files
 - `bin/outcome-classes.js`
 - `scripts/unit-outcomes.js`
+- `tests/unit-outcomes.test.js`
 - `bin/improvement-ledger.js`
 - `bin/cli.js`
 - `.gitignore`

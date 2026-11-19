@@ -74,6 +74,7 @@ Lane is the expected result of `bin/unit-size.sh <id> --contract <path>` run by 
 Affected files:
 - `bin/outcome-classes.js` (new)
 - `scripts/unit-outcomes.js`
+- `tests/unit-outcomes.test.js` (its era-null cutover test copies the script alone into a temp dir, so it must also copy `bin/outcome-classes.js` to `<tmp>/bin/`; added 2026-11-19 after the lead-programmer hit MODULE_NOT_FOUND)
 - `bin/improvement-ledger.js` (new: `init`, `validate`, `open-problem`)
 - `bin/cli.js` (`BIN_HELPER_FILES` gains both, `OPERATIONAL_GITIGNORE_PATTERNS` gains `{{DOTDIR}}/improvement-ledger/`)
 - `.gitignore`
