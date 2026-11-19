@@ -118,15 +118,48 @@ function refutation(blocks) {
   return r;
 }
 
+function escapedCount(id, passTs, commits) {
+  const passMs = Date.parse(passTs);
+  if (!commits) return null;
+  return passTs ? commits.filter((c) => c.subject.startsWith(`fix(${id})`) && c.ms > passMs).length : 0;
+}
+
 function unitRow(id, u, commits) {
   const last = u.blocks[u.blocks.length - 1];
   const tier = last && /^tier: (\S+)/m.exec(last.text);
   const stamps = u.blocks.map((b) => b.ts).concat(u.passTs || []).sort((a, b) => Date.parse(a) - Date.parse(b));
-  const passMs = Date.parse(u.passTs);
-  const escaped = u.passTs && commits ? commits.filter((c) => c.subject.startsWith(`fix(${id})`) && c.ms > passMs).length : 0;
+  const escaped = escapedCount(id, u.passTs, commits);
   return {
-    escaped,
-    row: { id, first_ts: stamps[0] || null, pass_ts: u.passTs, fail_blocks: u.blocks.length, fail_classes: failClasses(u.blocks), tier: tier ? tier[1] : null, refutation: refutation(u.blocks) },
+    row: { id, first_ts: stamps[0] || null, pass_ts: u.passTs, fail_blocks: u.blocks.length, fail_classes: failClasses(u.blocks), tier: tier ? tier[1] : null, refutation: refutation(u.blocks), escaped },
+  };
+}
+
+function readAdvisory(project) {
+  const byUnit = new Map();
+  let text;
+  try { text = fs.readFileSync(path.join(project, ADVISORY), 'utf8'); } catch (e) { return byUnit; }
+  text.split('\n').forEach((l) => {
+    let r;
+    try { r = JSON.parse(l); } catch (e) { return; }
+    if (!r || typeof r.unit !== 'string' || !['PASS', 'FAIL'].includes(r.verdict) || typeof r.ts !== 'string' || Number.isNaN(Date.parse(r.ts))) return;
+    const line = { ts: r.ts, verdict: r.verdict, classes: Array.isArray(r.classes) ? r.classes : [], tier: typeof r.tier === 'string' ? r.tier : null };
+    byUnit.set(r.unit, (byUnit.get(r.unit) || []).concat(line));
+  });
+  return byUnit;
+}
+
+function advisoryRow(id, lines, commits) {
+  const earliest = (ls) => ls.map((l) => l.ts).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null;
+  const fails = lines.filter((l) => l.verdict === 'FAIL');
+  const passTs = earliest(lines.filter((l) => l.verdict === 'PASS'));
+  const lastFail = fails[fails.length - 1];
+  return {
+    id, first_ts: earliest(lines), pass_ts: passTs, fail_blocks: fails.length,
+    fail_classes: CLASSES.map(([name]) => name).filter((name) => fails.some((f) => f.classes.includes(name))),
+    tier: lastFail ? lastFail.tier : null,
+    refutation: { confirmed: 0, refuted: 0, uncertain: 0 },
+    escaped: escapedCount(id, passTs, commits),
+    source: 'advisory',
   };
 }
 
@@ -135,8 +168,8 @@ function collect(...args) {
   const reviewed = path.join(project, '.claude', 'reviewed');
   const markers = fs.existsSync(reviewed) ? readMarkers(reviewed) : {};
   const commits = fixCommits(project);
-  const built = Object.entries(markers).map(([id, u]) => unitRow(id, u, commits));
-  const units = built.map((b) => b.row);
+  const units = Object.entries(markers).map(([id, u]) => unitRow(id, u, commits).row);
+  readAdvisory(project).forEach((lines, id) => { if (!Object.prototype.hasOwnProperty.call(markers, id)) units.push(advisoryRow(id, lines, commits)); });
   const cfg = readConfig(project);
   const totals = {
     units: units.length,
@@ -144,7 +177,7 @@ function collect(...args) {
     fail_blocks: units.reduce((n, u) => n + u.fail_blocks, 0),
     cap_hit: units.filter((u) => u.fail_blocks >= 2).length,
     overturned: fs.existsSync(reviewed) ? fs.readdirSync(reviewed).filter((n) => n.endsWith('.fail.overturned')).length : 0,
-    escaped_defects: commits === null ? null : built.reduce((n, b) => n + b.escaped, 0),
+    escaped_defects: commits === null ? null : units.reduce((n, u) => n + u.escaped, 0),
   };
   const dir = path.join(project, '.claude', 'improvement-ledger');
   fs.mkdirSync(dir, { recursive: true });
