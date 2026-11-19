@@ -55,7 +55,7 @@ Goal clauses (each maps to a unit criterion; see the appendix CHK items):
    - `closed`: everything else, including every other `hooks/` file
    A `.claude/<p>` target is refused unless `--project-specific` is given; it is then classed as `<p>` and recorded as an intended divergence (G5).
    A `tighten-only` proposal must declare `direction: tighten`. `loosen` is refused unless `.improvementLedger.openSurfaces` in persona-config names that surface; when the key is absent, nothing is open. A `closed` target is refused. Direction is *declared* by the optimizer and shown to the owner. It is not proven.
-8. **Optimizer form.** This is a persona, not a skill, because a skill runs with its invoker's tools and so cannot prove it never applies an edit. `agents/improvement-optimizer.md` has `model: sonnet`, `tools: Read, Grep, Glob`, no `memory:` field (memory auto-grants Write and Edit), and the slim protocol tier. It returns proposals as text. `commands/improvement-review.md` runs `collect` and `digest`, spawns the persona, saves each returned patch, and calls `propose`. `bin/improvement-ledger.js` has no apply path: it uses `git apply` only with `--check`.
+8. **Optimizer form.** This is a persona, not a skill, because a skill runs with its invoker's tools and so cannot prove it never applies an edit. `agents/improvement-optimizer.md` has `model: sonnet`, `tools: Read, Grep, Glob`, no `memory:` field (memory auto-grants Write and Edit), and the slim protocol tier. It returns proposals as text. It is opt-in: `--yes` does not install it; `--personas=improvement-optimizer` or a yes at its prompt does (owner, 2026-11-19). `commands/improvement-review.md` runs `collect` and `digest`, spawns the persona, saves each returned patch, and calls `propose`. `bin/improvement-ledger.js` has no apply path: it uses `git apply` only with `--check`.
 9. **Advisory outcomes (separable, U4).** Under `reviewGating.mode: off` only, the reviewer runs `improvement-ledger.js advisory <task-id> PASS|FAIL --classes <csv> --tier <t>`. Class labels only. It writes only `advisory-outcomes.jsonl`. Under `enforce` it is a no-op (exit 0, nothing written). ADR-0038 gets a dated amendment saying `off` now writes this ledger line but still no marker, so the 2-FAIL cap, ratchet and `fail-count.sh` stay unaware of it.
 10. **Gates, export, trigger.**
     - **Gates.** The gate table (gate, rationale, should_catch, log source) is a constant inside the script, so it ships with it. `caught` is a count of that gate's log lines, or `null` (unmeasured) when the gate writes no log. False positives are only those the owner records via `gate-fp <gate> <ref> --reason`.
@@ -145,7 +145,7 @@ Affected files:
 - `agents/improvement-optimizer.md` (new)
 - `commands/improvement-review.md` (new)
 - `bin/improvement-ledger.js` (`digest --max-bytes`)
-- `bin/cli.js` (`OPTIONAL_PERSONAS`, `SLIM_TIER_PERSONAS`, ADAPT description)
+- `bin/cli.js` (`OPTIONAL_PERSONAS`, `SLIM_TIER_PERSONAS`, a new `OPT_IN_PERSONAS` that the `--yes` branch skips and whose prompt defaults to no, ADAPT description)
 - `tests/validate.sh` (slim-persona loop at about :326)
 - `tests/cli-backfill.test.js`
 - `tests/improvement-ledger.test.sh`
@@ -155,7 +155,7 @@ Affected files:
 Acceptance:
 - AC1. `(il-25)`: the frontmatter `tools:` is exactly `Read, Grep, Glob`, `model:` is `sonnet`, and there is no `memory:` line. Mutation: add `Bash` and it FAILs.
 - AC2. `(il-26)`: `digest --max-bytes 4000` output is at most 4000 bytes and ends with `truncated: <n> attempts` when it cuts. Mutation: ignore the cap and it FAILs.
-- AC3. In a temp dir with `HOME=$(mktemp -d)`, `node bin/cli.js --yes --personas=improvement-optimizer` creates `.claude/agents/improvement-optimizer.md` containing the line `# Shared persona protocol (slim)`. Mutation: leave the name out of `SLIM_TIER_PERSONAS` and the line is absent.
+- AC3. In a temp dir with `HOME=$(mktemp -d)`, `node bin/cli.js --yes --personas=improvement-optimizer` creates `.claude/agents/improvement-optimizer.md` containing the line `# Shared persona protocol (slim)`, and a bare `--yes` install leaves it out (owner decision 2026-11-19: opt-in only). Mutation: leave the name out of `SLIM_TIER_PERSONAS` and the line is absent; let `--yes` take every `OPTIONAL_PERSONAS` entry and the file appears.
 - AC4. `grep -c 'improvement-ledger.js propose' commands/improvement-review.md` is at least `1`, and `grep -hE 'git apply' commands/improvement-review.md agents/improvement-optimizer.md bin/improvement-ledger.js | grep -vc -- '--check'` prints `0`. Mutation: add a bare `git apply` line and it prints `1`.
 - AC5. `bash tests/validate.sh` exits 0.
 
@@ -201,4 +201,6 @@ Recommended dispatch, strictly serial: U1 → U2 → U3 → U4 (optional) → U5
 
 ## Scribe update hint
 
-CONTEXT.md entries (knowledgeWrites is `apply`, but this spawn may not write outside the plan dir): **improvement ledger**, **persona-system edit**, **problem entry / attempt**, **escaped defect**, **held-out surface**, **advisory outcome record** (distinct from **advisory verdict**: the record is the ledger line, the verdict is the reviewer's message), **gate ledger entry**, **improvement-optimizer**. ADR candidate (all three tests met): "Self-improvement is proposal-only; the optimizer is a tool-less persona", drafted in D8. scribe numbers it.
+CONTEXT.md entries (knowledgeWrites is `apply`, but this spawn may not write outside the plan dir): **improvement ledger**, **persona-system edit**, **problem entry / attempt**, **escaped defect**, **held-out surface**, **advisory outcome record** (distinct from **advisory verdict**: the record is the ledger line, the verdict is the reviewer's message), **gate ledger entry**, **improvement-optimizer**. Size-cap note: `tests/plan-size-cap.test.sh` does not check `docs/plans/crsi-memory/contracts/`, because its contract loop needs a date-prefixed folder name; all ten contract sizes were checked by hand on 2026-11-19 (each at most 3072 bytes). The owner chose to leave the test as is.
+
+ADR candidate (all three tests met): "Self-improvement is proposal-only; the optimizer is a tool-less persona", drafted in D8. scribe numbers it.
