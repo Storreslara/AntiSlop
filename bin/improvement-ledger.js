@@ -205,8 +205,11 @@ function advisory(...args) {
   const opt = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
   const classes = opt('--classes');
   const tier = opt('--tier');
-  if (!unit || !['PASS', 'FAIL'].includes(verdict) || !classes || !tier) usage('usage: advisory <task-id> PASS|FAIL --classes <csv> --tier <haiku|sonnet|opus|unknown>');
-  const labels = classes.split(',');
+  if (!unit || !['PASS', 'FAIL'].includes(verdict) || !tier) usage('usage: advisory <task-id> PASS|FAIL [--classes <csv>] --tier <haiku|sonnet|opus|unknown>');
+  const none = classes === undefined || classes === '' || classes === 'none';
+  if (verdict === 'PASS' && !none) usage('a PASS has no failure classes');
+  if (verdict === 'FAIL' && none) usage('a FAIL needs --classes <csv>');
+  const labels = none ? [] : classes.split(',');
   const bad = labels.find((c) => !CLASSES.some(([name]) => name === c));
   if (bad) usage(`unknown class ${bad}`);
   if (!['haiku', 'sonnet', 'opus', 'unknown'].includes(tier)) usage(`bad tier ${tier}`);
