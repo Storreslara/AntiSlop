@@ -188,8 +188,8 @@ STATUS: complete
   verdict and findings in the shape above, but run **no marker write of any
   kind** — skip every `.pass`, `.fail` and `.blocked` write in
   the bullets below. INSUFFICIENT-CONTEXT may still be returned, as an advisory
-  word only. Nothing blocks on your verdict; the orchestrator routes it. Under `off`, after the verdict, run
-  `node .claude/bin/improvement-ledger.js advisory <task-id> <verdict> --classes <csv> --tier <Implementer tier>` (labels only).
+  word only. Nothing blocks on your verdict; the orchestrator routes it. Under `off`, once the verdict is decided and before you return it, run
+  `node .claude/bin/improvement-ledger.js advisory <task-id> <verdict> --classes <csv> --tier <Implementer tier>` (labels only; a PASS omits --classes).
 - **On PASS (marker format v3)**: before writing the marker, verify the
   reviewed state is committed. Run
   `git diff --quiet HEAD -- ':/' ':(exclude,top).claude/agent-memory'` — it
