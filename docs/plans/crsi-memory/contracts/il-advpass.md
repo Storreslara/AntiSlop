@@ -33,7 +33,7 @@ No tracker issue. Plan unit `il-advpass` in `docs/plans/2026-11-19-crsi-memory.m
 2. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\((il-([1-9]|1[012])|ilh-[1-6])\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
    exit: 0
    stdout: `18`
-3. run: `f=agents/reviewer.md; grep -c 'improvement-ledger.js advisory' $f; grep -c 'once the verdict is decided and before you return it, run' $f; grep -c 'a PASS omits --classes' $f; grep -c 'after the verdict, run' $f`
+3. run: `f=agents/reviewer.md; grep -c 'improvement-ledger.js advisory' $f; grep -c 'once the verdict is decided and before you return it, run' $f; grep -c 'a PASS omits --classes' $f; grep -c 'after the verdict, run' $f; true`
    exit: 0
    stdout: `1` then `1` then `1` then `0`
    (baseline: `1`, `0`, `0`, `1`)
