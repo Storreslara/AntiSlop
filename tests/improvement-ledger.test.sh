@@ -189,5 +189,43 @@ if [ "$r1$r2$r3" = 222 ] && [ "$(nl)" = 3 ]; then
   ok "(ilp-4) advisory FAIL with --classes omitted, empty or none exits 2 and writes nothing"
 else bad "(ilp-4) advisory FAIL with --classes omitted, empty or none exits 2 and writes nothing"; fi
 
+AX="$(mktemp -d "$T/ax.XXXX")"; mkdir -p "${AX:?}/.claude/reviewed" "$AX/.claude/improvement-ledger"
+printf 'PASS u1 2026-01-10T00:00:00Z commit: abc\n' > "$AX/.claude/reviewed/u1.pass"
+echo '{"pluginVersion":"9.9.9","reviewGating":{"mode":"enforce"}}' > "$AX/.claude/persona-config.json"
+cat > "$AX/.claude/improvement-ledger/advisory-outcomes.jsonl" <<'EOF'
+{"ts":"2026-01-08T00:00:00Z","unit":"u1","verdict":"FAIL","classes":["vacuous"],"tier":"opus"}
+{"ts":"2026-01-06T00:00:00Z","unit":"a4","verdict":"FAIL","classes":["vacuous"],"tier":"haiku","defects":"SECRET-DEFECT-TEXT"}
+not json at all
+{"ts":"2026-01-07T00:00:00Z","unit":"a4","verdict":"PASS","classes":[],"tier":"haiku"}
+{"ts":"2026-01-10T00:00:00Z","unit":"a5","verdict":"PASS","classes":[],"tier":"sonnet"}
+EOF
+AY="$(mktemp -d "$T/ay.XXXX")"; cp -r "${AX:?}/.claude" "${AY:?}/.claude"
+git -C "${AX:?}" init -q
+GIT_COMMITTER_DATE=2026-01-09T00:00:00Z git -C "${AX:?}" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "fix(a5): early"
+GIT_COMMITTER_DATE=2026-01-11T00:00:00Z git -C "${AX:?}" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "fix(a5): late"
+(cd "${AX:?}" && node "$IL" collect >/dev/null 2>&1)
+(cd "${AY:?}" && node "$IL" collect >/dev/null 2>&1)
+AS="$AX/.claude/improvement-ledger/signals.jsonl"; AYS="$AY/.claude/improvement-ledger/signals.jsonl"
+row() { jq -c --arg i "$1" "[.units[] | select(.id==\$i)][0] | $2" "$AS" 2>/dev/null; }
+if [ "$(jq '[.units[] | select(.id=="u1")] | length' "$AS" 2>/dev/null)" = 1 ] && [ "$(row u1 '[.fail_blocks,.source]')" = '[0,null]' ] \
+  && [ "$(row a4 '[.fail_blocks,.fail_classes,.tier]')" = '[1,["vacuous"],"haiku"]' ] && [ "$(row a5 '[.fail_blocks,.fail_classes,.tier]')" = '[0,[],null]' ] \
+  && [ "$(row a4 '[.first_ts,.pass_ts,.source]')" = '["2026-01-06T00:00:00Z","2026-01-07T00:00:00Z","advisory"]' ] \
+  && [ "$(jq -c '[.totals.units,.totals.pass,.totals.fail_blocks,.totals.overturned]' "$AS")" = '[3,3,1,0]' ] && [ "$(jq -r .gating_mode "$AS")" = enforce ]; then
+  ok "(ila-1) collect merges advisory rows, markers win, totals count them"
+else bad "(ila-1) collect merges advisory rows, markers win, totals count them"; fi
+
+if [ "$(row a5 .escaped)" = 1 ] && [ "$(row u1 .escaped)" = 0 ] && [ "$(jq .totals.escaped_defects "$AS")" = 1 ] \
+  && [ "$(jq -c '[.units[].escaped] | unique' "$AYS" 2>/dev/null)" = '[null]' ] && [ "$(jq .totals.escaped_defects "$AYS")" = null ]; then
+  ok "(ila-2) escaped counts a5's fix commit after its PASS; null without history"
+else bad "(ila-2) escaped counts a5's fix commit after its PASS; null without history"; fi
+
+if [ "$(row a4 .refutation)" = '{"confirmed":0,"refuted":0,"uncertain":0}' ] && ! grep -q 'SECRET-DEFECT-TEXT\|not json' "$AS"; then
+  ok "(ila-3) advisory defect text and unparsable lines leave no trace"
+else bad "(ila-3) advisory defect text and unparsable lines leave no trace"; fi
+
+if [ "$(jq '[.units[] | select(has("source"))] | length' "$AS" 2>/dev/null)" = 2 ] && [ "$(row u1 'has("source")')" = false ]; then
+  ok "(ila-4) only advisory rows carry a source key"
+else bad "(ila-4) only advisory rows carry a source key"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
