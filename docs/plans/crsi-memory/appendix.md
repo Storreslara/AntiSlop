@@ -56,6 +56,9 @@ Companion to `plan.md`. Plan rules require these sections at 6 or more units.
 - CHK14: Does criterion U4 AC1 (`bin/fail-count.sh`) still fail under its own `mutation:` line, given unit 262's recorded class host? — PASS (the mutation writes `.fail`, so `fail-count` prints 1)
 - CHK15: Does criterion U9 AC3 (session-start tests) still fail under its own `mutation:` line, given unit mw-step1's recorded class vacuous? — PASS (non-targeted; U9's targeted cases are il-27 and il-28)
 - CHK16: Does criterion U3 AC1 (`hooks/hooks.json`) still fail under its own `mutation:` line, given unit gh418's recorded class vacuous? — PASS (set equality is computed from `hooks.json` at test time, not from a pinned count)
+- CHK17: Do the Units order (U4 after U1) and contract il-advisory AC4 (expects `(il-1)`-`(il-10)`) agree on when U4 may land? — FAIL (conflicting) — revised in place (U4 lands after U3; consistency pass 2026-11-19)
+- CHK18: Is the `--help` line that U10's claim 1 anchors to defined by any unit? — FAIL (missing) — revised in place (U10 adds `--help`, built from the dispatch table)
+- CHK19: Does criterion U10 AC1 (`il-docs.sh`) still fail under its own `mutation:` line? — PASS (scratch fixture: `6`, then `5` under each of six mutations; `0` at HEAD, measured 2026-11-19)
 
 The replay source is `docs/audits/unit-outcomes/2026-10-06.jsonl`. 63 units have class vacuous or host and a final commit. Many of them carry baseline..final ranges spanning hundreds of commits, so the intersection is coarse; one representative unit is cited per criterion.
 

@@ -36,7 +36,7 @@ No tracker issue. Plan U8 in `docs/plans/2026-11-19-crsi-memory.md`.
    stdout: `1`, exit 0
    mutation: not in `SLIM_TIER_PERSONAS` → `0`.
 3. run: `F="commands/improvement-review.md agents/improvement-optimizer.md bin/improvement-ledger.js"; grep -c 'improvement-ledger.js propose' commands/improvement-review.md; grep -hE "git apply|['\"]apply['\"]" $F | grep -v -- '--check' | wc -l | tr -d ' '; grep -cE '^\| .improvement-optimizer. \| sonnet \|' README.md`
-   stdout: `>=1`, `0`, `1`
+   stdout: `>=1`, `0`, `1`, exit 0
    mutation: a bare `git apply` line → second line `1`.
 4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
    exit: 0 (after the last commit)

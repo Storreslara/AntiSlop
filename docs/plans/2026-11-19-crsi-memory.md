@@ -66,7 +66,7 @@ Assumptions: rejections and amendments are recorded (owner-confirmed). Escaped-d
 
 ## Units
 
-Order: U1 → U2 → U3 → U5 → U6 → U7 → U8 → U9 → U10. U4 depends only on U1 and can land at any point after it, or be dropped, without affecting the others. Every new check lives in one registered suite, `tests/improvement-ledger.test.sh`. U1 registers it, and later units append cases *above* its `failures > 0` exit. Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, with no version bump (P3 is per release). `.claude/` copies change only through `node bin/cli.js --update --force-render`.
+Order: U1 → U2 → U3 → U5 → U6 → U7 → U8 → U9 → U10. U4 needs only U1's code, but its contract's regression criterion expects cases `(il-1)`-`(il-10)`, so it lands at any point after U3, or is dropped, without affecting the others (corrected 2026-11-19 in the consistency pass). Every unit edits the same suite and `CHANGELOG.md`, so units run one at a time. Every new check lives in one registered suite, `tests/improvement-ledger.test.sh`. U1 registers it, and later units append cases *above* its `failures > 0` exit. Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, with no version bump (P3 is per release). `.claude/` copies change only through `node bin/cli.js --update --force-render`.
 
 Lane is the expected result of `bin/unit-size.sh <id> --contract <path>` run by the orchestrator. `full` follows from a sensitive path. Criteria that only run an existing suite (`tests/validate.sh`, `tests/unit-outcomes.test.js`, the session-start tests) are non-targeted regression gates and carry no mutation line. Every targeted criterion carries one, and each suite case `(il-n)` sits above the suite's `failures > 0` exit so it can fail. Commands that run `bin/cli.js` set `HOME=$(mktemp -d)` so the host's own config cannot satisfy them.
 
@@ -167,9 +167,9 @@ Acceptance:
 - AC3. `bash tests/session-start-version-direction.test.sh && bash tests/session-start-microworld-status.test.sh` exits 0.
 
 ### U10 `il-docs` (lane small)
-Affected files: `docs/self-improvement-loops.md` (Loop C section, and a stale-Loop-A note that `~/seb_claude_setup` is now `~/AntiSlop`), `README.md` (one usage paragraph), `CHANGELOG.md`.
+Affected files: `bin/improvement-ledger.js` (`--help`: one `subcommands:` line built from the dispatch table; added 2026-11-19 while writing contract il-docs, since no earlier unit defined it), `docs/self-improvement-loops.md` (Loop C section, retitle to three loops, and a stale-Loop-A note that `~/seb_claude_setup` is now `~/AntiSlop`), `README.md` (one usage paragraph), `CHANGELOG.md`.
 Acceptance (claim-anchored): `bash docs/plans/crsi-memory/criteria/il-docs.sh` prints `6`. It checks six claims, each a grep for a literal from the shipped code:
-- the subcommand list, which equals `node .claude/bin/improvement-ledger.js --help`
+- the subcommand list, which equals the line `node bin/improvement-ledger.js --help` prints (at least 12 names)
 - the `Read, Grep, Glob` tools line
 - the `openSurfaces` key
 - the export path
@@ -193,9 +193,11 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 - [`contracts/il-rescore.md`](crsi-memory/contracts/il-rescore.md): written, lane small
 - [`contracts/il-optimizer.md`](crsi-memory/contracts/il-optimizer.md): written, lane full
 - [`contracts/il-rescore-prompt.md`](crsi-memory/contracts/il-rescore-prompt.md): written, lane full
-- `contracts/il-docs.md`: pending
+- [`contracts/il-docs.md`](crsi-memory/contracts/il-docs.md): written, lane small
 
-Criteria scripts: [`criteria/il-ledger-parity.sh`](crsi-memory/criteria/il-ledger-parity.sh) is written. Running it at HEAD prints `parity: 356 lines`, and a simulated `CLASSES` mutation makes `cmp` differ (both measured 2026-11-19). `criteria/il-docs.sh` is pending.
+Criteria scripts: [`criteria/il-ledger-parity.sh`](crsi-memory/criteria/il-ledger-parity.sh) is written. Running it at HEAD prints `parity: 356 lines`, and a simulated `CLASSES` mutation makes `cmp` differ (both measured 2026-11-19). [`criteria/il-docs.sh`](crsi-memory/criteria/il-docs.sh) is written. At HEAD it prints `0` and exits 1; on a scratch fixture holding all six literals it prints `6`, and six single mutations (a renamed subcommand, an added one, `Bash` in `tools:`, a `memory:` line, a bare `git apply`, `never applies` moved out of Loop C) each print `5` (measured 2026-11-19).
+
+Recommended dispatch, strictly serial: U1 → U2 → U3 → U4 (optional) → U5 → U6 → U7 → U8 → U9 → U10.
 
 ## Scribe update hint
 
