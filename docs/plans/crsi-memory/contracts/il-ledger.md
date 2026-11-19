@@ -8,7 +8,7 @@ Add `bin/improvement-ledger.js`:
 - `validate <file>`: exit 1 on a schema violation
 - `open-problem "<root cause>"`: an identical name merges and records the alias
 
-Schema: each attempt needs `predicted`; any string field over 200 bytes is a violation. Ship both files via `BIN_HELPER_FILES`, and add `{{DOTDIR}}/improvement-ledger/` to `OPERATIONAL_GITIGNORE_PATTERNS`. Create `tests/improvement-ledger.test.sh` with cases `(il-1)`-`(il-4)` above its `failures > 0` exit, printing `OK   (il-n) ...` or `FAIL (il-n) ...`; register it in `tests/validate.sh`. One `[Unreleased]` bullet: `il-ledger`.
+Schema: each attempt needs `predicted`; any string field over 200 bytes is a violation. Ship both via `BIN_HELPER_FILES`; add `{{DOTDIR}}/improvement-ledger/` to `OPERATIONAL_GITIGNORE_PATTERNS`. Create `tests/improvement-ledger.test.sh` with cases `(il-1)`-`(il-4)` above its `failures > 0` exit, printing `OK   (il-n) ...` or `FAIL (il-n) ...`; register it in `tests/validate.sh`. One `[Unreleased]` bullet: `il-ledger`.
 
 ## Retrieval
 No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`.
@@ -24,7 +24,7 @@ No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `tests/improvement-ledger.test.sh`
 - `tests/validate.sh`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/bin/outcome-classes.js`, `.claude/persona-config.json` (fileHashes), via `--update --force-render` only
+- `.claude/bin/improvement-ledger.js`, `.claude/bin/outcome-classes.js`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `hooks/`, `agents/`, `templates/`, `adapters/`, `docs/audits/`, `docs/plans/`
@@ -42,7 +42,9 @@ No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`.
    exit: 0
    stdout: `1`
    mutation: drop `outcome-classes.js` from `BIN_HELPER_FILES` → `ls` fails, exit 2.
-4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory' && git check-ignore -q .claude/improvement-ledger/x`
-   exit: 0 (after the last commit)
-5. run: `bash tests/validate.sh >/dev/null 2>&1` (timeout 600000 ms, after the last commit)
+4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory' && git check-ignore -q .claude/improvement-ledger/x` (after last commit)
    exit: 0
+   stdout: empty
+5. run: `bash tests/validate.sh >/dev/null 2>&1` (Bash tool timeout 600000 ms; after last commit)
+   exit: 0
+   stdout: empty

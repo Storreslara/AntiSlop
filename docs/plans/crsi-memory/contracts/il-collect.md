@@ -24,7 +24,7 @@ No tracker issue. Plan U2 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `bin/improvement-ledger.js`
 - `tests/improvement-ledger.test.sh`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), only via `node bin/cli.js --update --force-render`
+- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `bin/outcome-classes.js`, `scripts/`, `bin/cli.js`, `tests/validate.sh`, `hooks/`, `agents/`
@@ -36,14 +36,18 @@ No tracker issue. Plan U2 in `docs/plans/2026-11-19-crsi-memory.md`.
    mutation: count `.fail.overturned` files as FAIL blocks (fixture `fail_blocks` becomes 3) → (il-5) FAIL, exit 1.
 2. run: `bash tests/improvement-ledger.test.sh 2>&1 | grep -cE '^OK +\(il-6\)'`
    exit: 0
-   stdout: `1`; the case asserts `escaped_defects` is `1`
+   stdout: `1`
+   (the case asserts `escaped_defects` is `1`)
    mutation: drop the committer-date comparison → `escaped_defects` is 2, `FAIL (il-6)`.
 3. run: `bash tests/improvement-ledger.test.sh 2>&1 | grep -cE '^OK +\(il-7\)'`
    exit: 0
-   stdout: `1`; the case runs `grep -rc SECRET-DEFECT-TEXT` over the fixture's ledger dir and expects no match
+   stdout: `1`
+   (the case runs `grep -rc SECRET-DEFECT-TEXT` over the fixture's ledger dir and expects no match)
    mutation: write each block's text into `units[]` → `0`, exit 1.
 4. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-[1-4]\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
    exit: 0
-   stdout: `4` (il-ledger cases still pass)
-5. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
-   exit: 0 (after the last commit)
+   stdout: `4`
+   (il-ledger cases still pass)
+5. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
+   exit: 0
+   stdout: empty

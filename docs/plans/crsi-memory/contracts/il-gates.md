@@ -22,7 +22,7 @@ No tracker issue. Plan U3 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `bin/improvement-ledger.js`
 - `tests/improvement-ledger.test.sh`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), only via `node bin/cli.js --update --force-render`
+- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `hooks/` (read `hooks/hooks.json` only), `bin/cli.js`, `tests/validate.sh`, `agents/`, `templates/`
@@ -34,14 +34,17 @@ No tracker issue. Plan U3 in `docs/plans/2026-11-19-crsi-memory.md`.
    mutation: blank one entry's `rationale` → (il-8) FAIL; remove one table entry → (il-8) FAIL (set inequality).
 2. run: `bash tests/improvement-ledger.test.sh 2>&1 | grep -cE '^OK +\(il-9\)'`
    exit: 0
-   stdout: `1`; the case asserts `caught` is JSON `null` for a `log_source: null` gate
+   stdout: `1`
+   (the case asserts `caught` is JSON `null` for a `log_source: null` gate)
    mutation: default `caught` to `0` → `0`, exit 1.
 3. run: `bash tests/improvement-ledger.test.sh 2>&1 | grep -cE '^OK +\(il-10\)'`
    exit: 0
-   stdout: `1`; the case asserts exit 2 and an absent or unchanged `gate-fp.jsonl`
+   stdout: `1`
+   (the case asserts exit 2 and an absent or unchanged `gate-fp.jsonl`)
    mutation: make `--reason` optional → `0`, exit 1.
 4. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-[1-7]\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
    exit: 0
    stdout: `7`
-5. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
-   exit: 0 (after the last commit)
+5. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
+   exit: 0
+   stdout: empty

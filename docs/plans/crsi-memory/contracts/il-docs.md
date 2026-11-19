@@ -22,22 +22,30 @@ No tracker issue. Plan U10 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `docs/self-improvement-loops.md`
 - `README.md`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), via `--update --force-render` only
+- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `agents/`, `commands/`, `templates/`, `hooks/`, `bin/cli.js`, `tests/validate.sh`, `docs/plans/`
 
 ## Acceptance criteria
 1. run: `bash docs/plans/crsi-memory/criteria/il-docs.sh`
-   stdout: `6`, exit 0 (baseline: `0`, exit 1)
+   stdout: `6`
+   exit: 0
+   (baseline: `0`, exit 1)
    mutation: rename `export` in the doc's `subcommands:` line → `5`, exit 1; move `never applies` out of Loop C → `5`.
 2. run: `D=docs/self-improvement-loops.md; grep -cx '# How this plugin improves itself: the three feedback loops' $D; grep -cE 'seb_claude_setup.*~/AntiSlop|~/AntiSlop.*seb_claude_setup' $D`
-   stdout: `1`, `1`, exit 0 (baseline: `0`, `0`)
+   stdout: `1` then `1`
+   exit: 0
+   (baseline: `0`, `0`)
    mutation: drop the note → second line `0`, exit 1.
 3. run: `awk 'BEGIN{RS=""} /antislop:improvement-review/ && /self-improvement-loops\.md/{n++} END{print n+0}' README.md`
-   stdout: `1`, exit 0 (baseline: `0`)
+   stdout: `1`
+   exit: 0
+   (baseline: `0`)
    mutation: drop the doc path → `0`.
 4. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-([1-9]|10|1[3-9]|2[0-8])\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
-   stdout: `26`, exit 0
-5. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
-   exit: 0 (after the last commit)
+   stdout: `26`
+   exit: 0
+5. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
+   exit: 0
+   stdout: empty

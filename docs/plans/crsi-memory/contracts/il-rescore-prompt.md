@@ -20,7 +20,7 @@ No tracker issue. Plan U9 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `hooks/scripts/session-start.sh`
 - `tests/improvement-ledger.test.sh`
 - `CHANGELOG.md`
-- `.claude/hooks/scripts/session-start.sh`, `.claude/persona-config.json` (fileHashes), only via `node bin/cli.js --update --force-render`
+- `.claude/hooks/scripts/session-start.sh`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `hooks/hooks.json`, other `hooks/scripts/` files, `hooks/scripts/lib/`, `bin/`, `agents/`, `templates/`, `adapters/`, `tests/validate.sh`
@@ -32,10 +32,13 @@ No tracker issue. Plan U9 in `docs/plans/2026-11-19-crsi-memory.md`.
    mutation: skip the `.version-seen` write → second run repeats the line, (il-27) FAIL; `mkdir -p` the ledger dir → (il-28) FAIL.
 2. run: `bash tests/session-start-version-direction.test.sh >/dev/null && bash tests/session-start-microworld-status.test.sh >/dev/null`
    exit: 0
+   stdout: empty
 3. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-([1-9]|10|1[3-9]|2[0-6])\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
    exit: 0
    stdout: `24`
-4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
-   exit: 0 (after the last commit)
-5. run: `bash tests/validate.sh >/dev/null 2>&1` (timeout 600000 ms, after the last commit)
+4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
    exit: 0
+   stdout: empty
+5. run: `bash tests/validate.sh >/dev/null 2>&1` (Bash tool timeout 600000 ms; after last commit)
+   exit: 0
+   stdout: empty

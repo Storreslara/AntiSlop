@@ -23,19 +23,23 @@ No tracker issue. Plan U7 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `bin/improvement-ledger.js`
 - `tests/improvement-ledger.test.sh`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), via `--update --force-render` only
+- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `bin/cli.js`, `bin/outcome-classes.js`, `tests/validate.sh`, `hooks/`, `agents/`, `templates/`
 
 ## Acceptance criteria
 1. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-2[2-4]\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
-   stdout: `3`, exit 0
+   stdout: `3`
+   exit: 0
    mutation: FAILs case n: forward `--check` for `-R` (22), band 0.50 so 8/20 is `no_change` (23), band 0 so 11/20 is `worked` (23), no held-out rule (24).
 2. run: `grep -nE "['\"]apply['\"]" bin/improvement-ledger.js | grep -v -- '--check' | wc -l | tr -d ' '`
-   stdout: `0`, exit 0
+   stdout: `0`
+   exit: 0
    mutation: add `execFileSync('git', ['apply', p])` → `1`.
 3. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-([1-9]|10|1[3-9]|2[01])\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
-   stdout: `19`, exit 0
-4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
-   exit: 0 (after the last commit)
+   stdout: `19`
+   exit: 0
+4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
+   exit: 0
+   stdout: empty

@@ -25,7 +25,7 @@ No tracker issue. Plan U6 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `templates/persona-config.schema.json`
 - `tests/improvement-ledger.test.sh`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), only via `node bin/cli.js --update --force-render`
+- `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (via `--update`)
 
 ## Do NOT touch
 - `bin/cli.js`, `tests/validate.sh`, `hooks/`, `agents/`
@@ -37,9 +37,11 @@ No tracker issue. Plan U6 in `docs/plans/2026-11-19-crsi-memory.md`.
    mutation: FAILs case n: optional `--predict` (16), no classification (17), no `heldout_required` (18), optional `--reason` (19), ignored `--project-specific` (20), `git apply` sans `--check` (21).
 2. run: `jq -e '.properties.improvementLedger.properties | (.openSurfaces.default == []) and (.export.type == "boolean")' templates/persona-config.schema.json`
    exit: 0
+   stdout: `true`
    mutation: drop `default` → exit 1.
 3. run: `o=$(bash tests/improvement-ledger.test.sh 2>&1); r=$?; grep -oE '^OK +\(il-([1-9]|10|1[3-5])\)' <<<"$o" | sort -u | wc -l | tr -d ' '; exit $r`
    exit: 0
    stdout: `13`
-4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'`
-   exit: 0 (after the last commit)
+4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
+   exit: 0
+   stdout: empty
