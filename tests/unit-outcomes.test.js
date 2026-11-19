@@ -321,8 +321,6 @@ check('era null cutover falls back to the pre-haiku eras', () => {
     try {
       fs.mkdirSync(path.join(tmp, 'scripts'));
       fs.copyFileSync(SCRIPT, path.join(tmp, 'scripts', 'unit-outcomes.js'));
-      fs.mkdirSync(path.join(tmp, 'bin'));
-      fs.copyFileSync(path.join(REPO_ROOT, 'bin', 'outcome-classes.js'), path.join(tmp, 'bin', 'outcome-classes.js'));
       if (withOrchestrator) {
         fs.mkdirSync(path.join(tmp, 'agents'));
         fs.writeFileSync(path.join(tmp, 'agents', 'orchestrator.md'), '# orchestrator\nno cutover line here\n');

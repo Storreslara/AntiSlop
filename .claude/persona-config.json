@@ -119,9 +119,7 @@
     "adapters/codex/hooks/scripts/lib/portable-tools.sh": "67282dde82093f6a2f13bc15dab621a372c2d2554db45f01b54ad8d07924fdcd",
     "adapters/cursor/hooks/scripts/lib/portable-tools.sh": "67282dde82093f6a2f13bc15dab621a372c2d2554db45f01b54ad8d07924fdcd",
     ".claude/bin/refutation-brief.sh": "2e44ca8f44711d4b596ef25f9fa45adebadd39f2080f93699effe2ce7384a3f6",
-    ".claude/hooks/scripts/lib/normalize-path.sh": "0299b58442e15d2c3b320986007f1a8bc4750362531f0b9019435a540f4487b1",
-    ".claude/bin/outcome-classes.js": "c72eb6989e3d1c6632740a1accd05dc998874523f3162a11d5557b6f2a0ba820",
-    ".claude/bin/improvement-ledger.js": "7cee5bb832b0a44bf912c625d051b0f9967c90a29abf7029b4b12d75b74b026f"
+    ".claude/hooks/scripts/lib/normalize-path.sh": "0299b58442e15d2c3b320986007f1a8bc4750362531f0b9019435a540f4487b1"
   },
   "humanReviewMode": "off",
   "defaultImplementerModel": "haiku",
