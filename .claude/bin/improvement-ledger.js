@@ -3,6 +3,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { CLASSES, readMarkers, failClasses } = require('./outcome-classes');
 
@@ -252,7 +254,32 @@ function advisory(...args) {
   fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), unit, verdict, classes: labels, tier })}\n`);
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory };
+const EXPORT_TOP = ['ts', 'plugin_version', 'gating_mode', 'totals', 'units'];
+const EXPORT_UNIT = ['id', 'first_ts', 'pass_ts', 'fail_blocks', 'fail_classes', 'tier', 'refutation', 'escaped', 'source'];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Object.prototype.hasOwnProperty.call(o, k)).map((k) => [k, o[k]]));
+
+function exportEnabled(project) {
+  try { return JSON.parse(fs.readFileSync(path.join(project, '.claude', 'persona-config.json'), 'utf8')).improvementLedger.export === true; } catch (e) { return false; }
+}
+
+function exportSignals(...args) {
+  const { root: project } = parseArgs(args);
+  if (!exportEnabled(project)) { process.stdout.write('export: off\n'); return; }
+  const src = path.join(project, '.claude', 'improvement-ledger', 'signals.jsonl');
+  if (!fs.existsSync(src)) { process.stdout.write('export: no signals\n'); return; }
+  const lines = fs.readFileSync(src, 'utf8').split('\n').filter((l) => l.trim()).map((l) => {
+    const o = JSON.parse(l);
+    const p = pick(o, EXPORT_TOP);
+    if (Array.isArray(o.units)) p.units = o.units.map((u) => pick(u, EXPORT_UNIT));
+    return JSON.stringify(p);
+  });
+  const id = crypto.createHash('sha256').update(fs.realpathSync(project)).digest('hex').slice(0, 12);
+  const dir = path.join(os.homedir(), '.claude', 'antislop-improvement-ledger');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${id}.jsonl`), lines.map((l) => `${l}\n`).join(''));
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals };
 const [cmd, ...rest] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t>');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>]');
 COMMANDS[cmd](...rest);
