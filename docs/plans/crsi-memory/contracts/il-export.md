@@ -6,10 +6,10 @@ Plan U5, D4 and D10 (Export). Add `export [--project <dir>]` to `bin/improvement
 - Target: `$HOME/.claude/antislop-improvement-ledger/<project-id>.jsonl`. `<project-id>` is the first 12 hex characters of sha256 of `fs.realpathSync(<project>)`.
 - Each run rewrites the target from `signals.jsonl`, one line per snapshot, projected onto this whitelist:
   - top level: `ts`, `plugin_version`, `gating_mode`, `totals`, `units`
-  - each `units[]` row: `id`, `first_ts`, `pass_ts`, `fail_blocks`, `fail_classes`, `tier`, `refutation`
+  - each `units[]` row: `id`, `first_ts`, `pass_ts`, `fail_blocks`, `fail_classes`, `tier`, `refutation`, `escaped`, `source` (il-collectadv)
 - No `signals.jsonl`: print `export: no signals`, exit 0, create nothing.
 
-In `templates/persona-config.schema.json`, add `improvementLedger` (object) with `export` (boolean, default false). Add cases `(il-13)`-`(il-15)` above the `failures > 0` exit; each sets `HOME=$(mktemp -d)`. Add one `[Unreleased]` bullet naming `il-export`.
+In `templates/persona-config.schema.json`, add `improvementLedger` (object) with `export` (boolean, default false). Cases `(il-13)`-`(il-15)` above `failures > 0`, each with `HOME=$(mktemp -d)`. One `[Unreleased]` bullet: `il-export`.
 
 ## Retrieval
 No tracker issue. Plan U5 in `docs/plans/2026-11-19-crsi-memory.md`.

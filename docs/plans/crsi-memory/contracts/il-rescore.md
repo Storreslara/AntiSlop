@@ -4,7 +4,7 @@ Unit: il-rescore
 Plan U7, D5-D6. Add `rescore [--project <dir>]` to `bin/improvement-ledger.js`. It reads the last `signals.jsonl` line (none: print `rescore: no signals`, exit 0) and updates `ledger.json`:
 - Detect: an `approved` attempt whose `proposals/<id>.patch` passes `git apply --check -R` in the project becomes `applied` with `applied_ts` (now); otherwise it stays `approved`. Never write a tracked file.
 - Score every `applied` attempt. Units sort by `first_ts`. Baseline: the last `window` units before `applied_ts`; after: the first `window` units at or after it.
-- Metrics over a unit set: `fail_rate` (share with `fail_blocks`>0), `cap_hit_rate` (`fail_blocks`>=2), `class:<n>` (share whose `fail_classes` has n), `refuted_rate` (refuted / all refutation counts, 0 when none), `escaped_rate` (share with an escaped fix, via `collect`'s `escaped_defects` logic, per unit).
+- Metrics over a unit set: `fail_rate` (share with `fail_blocks`>0), `cap_hit_rate` (`fail_blocks`>=2), `class:<n>` (share whose `fail_classes` has n), `refuted_rate` (refuted / all refutation counts, 0 when none), `escaped_rate` (share with row `escaped` > 0, from il-collectadv).
 - Verdict: fewer than `window` after units: `inconclusive`; `|after-baseline| < 0.10*baseline` or equal: `no_change`; moved in `predicted.direction`: `worked`; else `worse`.
 - `heldout_required`: `worse` if `escaped_rate` rose or `heldout_replay` is `fail`.
 - Store `observed: {baseline, after, n_after, verdict, ts}`; print `<attempt-id> <verdict>` per scored attempt.
