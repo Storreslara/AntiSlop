@@ -75,6 +75,7 @@ the right persona and reports back; you never address personas by name.
 | `scribe` | haiku | Wiki, `CONTEXT.md`, ADRs; never touches source. |
 | `milestone-auditor` | opus | Audits the plan, not the code; findings only, no verdict. |
 | `agent-auditor` | haiku | Read-only observability over agent activity (`/antislop:audit-agents`). |
+| `improvement-optimizer` | sonnet | Opt-in (`--personas=improvement-optimizer`). Reads the improvement-ledger digest and drafts fixes as text; read-only tools, cannot edit or run anything. |
 | `researcher` | sonnet | Literature search via an arXiv MCP; project-scoped, not a plugin agent. |
 
 The first three are mandatory; the rest are chosen at install. Skipping

@@ -366,5 +366,21 @@ mksig 12 8 20 0 0; mkled applied true pass; rr >/dev/null; v3="$(verdict)"
 if [ "$v1" = worse ] && [ "$v2" = worse ] && [ "$v3" = worked ]; then ok "(il-24) rescore holds a held-out attempt to escaped_rate and the replay"
 else bad "(il-24) rescore holds a held-out attempt to escaped_rate and the replay (got: $v1 $v2 $v3)"; fi
 
+fm="$ROOT/agents/improvement-optimizer.md"
+if [ "$(sed -n '/^---$/,/^---$/p' "$fm" | grep -E '^tools:')" = "tools: Read, Grep, Glob" ] && sed -n '/^---$/,/^---$/p' "$fm" | grep -qx 'model: sonnet' \
+  && ! sed -n '/^---$/,/^---$/p' "$fm" | grep -q '^memory:'; then
+  ok "(il-25) the optimizer persona has read-only tools, model sonnet and no memory field"
+else bad "(il-25) the optimizer persona has read-only tools, model sonnet and no memory field"; fi
+
+DG="$(mktemp -d)"; mkdir -p "$DG/.claude/improvement-ledger"
+jq -nc '{next_id: 2, aliases: {}, problems: [{id: 1, name: "p", attempts: [range(1; 41) | {id: "1-\(.)", ts: "2026-03-01T00:00:\(if . < 10 then "0\(.)" else "\(.)" end)Z", status: "rejected", reason: ("churn " * 30), predicted: "fail_rate:down:20"}]}]}' > "$DG/.claude/improvement-ledger/ledger.json"
+small="$(cd "$DG" && node "$IL" digest --max-bytes 4000 2>&1)"
+big="$(cd "$DG" && node "$IL" digest --max-bytes 100000 2>&1)"
+k="$(tail -n 1 <<<"$small" | sed -n 's/^truncated: \([0-9][0-9]*\) attempts$/\1/p')"
+if [ "$(wc -c <<<"$small")" -le 4000 ] && [ -n "$k" ] && [ "$k" -gt 0 ] && ! grep -q '^truncated:' <<<"$big" && grep -q '^1-40 ' <<<"$big"; then
+  ok "(il-26) digest honours --max-bytes and ends a cut with truncated: <k> attempts"
+else bad "(il-26) digest honours --max-bytes and ends a cut with truncated: <k> attempts (k=$k)"; fi
+rm -rf "$DG"
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0

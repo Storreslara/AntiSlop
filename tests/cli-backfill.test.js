@@ -47,7 +47,7 @@ check('buildFileSpecs registers the slim protocol digest for .claude/persona-pro
 });
 
 check('renderCleanBody inlines the full protocol into full-tier bodies and the slim digest into slim-tier bodies', () => {
-  const specs = cli.buildFileSpecs(['spec-master', 'scribe', 'reviewer', 'milestone-auditor', 'researcher', 'agent-auditor']);
+  const specs = cli.buildFileSpecs(['spec-master', 'scribe', 'reviewer', 'milestone-auditor', 'researcher', 'agent-auditor', 'improvement-optimizer']);
   const config = { substitutions: { graphMcpLaunch: { command: 'npx', args: ['g'] }, arxivMcpLaunch: null } };
   const render = (rel) => cli.renderCleanBody(specs.find((s) => s.projectRelPath === rel), config);
   const FULL_ONLY = 'INSUFFICIENT-CONTEXT';
@@ -57,7 +57,7 @@ check('renderCleanBody inlines the full protocol into full-tier bodies and the s
     assert.ok(body.includes(FULL_ONLY), `${p} (full-tier) should inline the full protocol`);
     assert.ok(body.includes(SLIM_SHARED), `${p} should include the shared answer-shape rule`);
   }
-  for (const p of ['explorer', 'researcher', 'scribe', 'agent-auditor']) {
+  for (const p of ['explorer', 'researcher', 'scribe', 'agent-auditor', 'improvement-optimizer']) {
     const body = render(`.claude/agents/${p}.md`);
     assert.ok(!body.includes(FULL_ONLY), `${p} (slim-tier) must NOT inline the full protocol`);
     assert.ok(body.includes(SLIM_SHARED), `${p} should include the slim answer-shape rule`);

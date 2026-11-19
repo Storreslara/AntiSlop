@@ -23,7 +23,9 @@ const PKG_ROOT = path.resolve(__dirname, '..');
 const CWD = process.cwd();
 
 const CORE_PERSONAS = ['orchestrator', 'explorer', 'lead-programmer'];
-const OPTIONAL_PERSONAS = ['spec-master', 'scribe', 'reviewer', 'milestone-auditor', 'agent-auditor'];
+const OPTIONAL_PERSONAS = ['spec-master', 'scribe', 'reviewer', 'milestone-auditor', 'agent-auditor', 'improvement-optimizer'];
+// Never taken by --yes; the interactive prompt defaults to no. --personas= and --update still honour it.
+const OPT_IN_PERSONAS = ['improvement-optimizer'];
 
 // Per-persona protocol delivery (OQ6=A body-inlining; @import does not resolve
 // inside a subagent body — proven in issue #121 Step 2). Full-tier personas
@@ -31,7 +33,7 @@ const OPTIONAL_PERSONAS = ['spec-master', 'scribe', 'reviewer', 'milestone-audit
 // body; slim-tier ones carry persona-protocol-slim.md. Everyone else (the raw
 // protocol docs themselves) carries neither. Replaces the single global
 // `@.claude/persona-protocol.md` CLAUDE.md import.
-const SLIM_TIER_PERSONAS = ['explorer', 'researcher', 'scribe', 'agent-auditor'];
+const SLIM_TIER_PERSONAS = ['explorer', 'researcher', 'scribe', 'agent-auditor', 'improvement-optimizer'];
 function protocolTierFor(name) {
   if (SLIM_TIER_PERSONAS.includes(name)) return 'slim';
   return 'full';
@@ -2471,7 +2473,7 @@ async function main() {
       console.log('Note: reviewer not in --personas list — skipping it (see README on what that gives up).');
     }
   } else if (yesToAll) {
-    selected = OPTIONAL_PERSONAS.slice();
+    selected = OPTIONAL_PERSONAS.filter((p) => !OPT_IN_PERSONAS.includes(p));
   } else {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     selected = [];
@@ -2504,8 +2506,9 @@ async function main() {
         scribe: 'scribe (maintains wiki/CONTEXT.md/ADRs; skip if no maintained wiki wanted)',
         'milestone-auditor': 'milestone-auditor (audits plan premises at milestone boundaries; skip if no real milestone structure or spec-master was also skipped)',
         'agent-auditor': 'agent-auditor (read-only report on dispatch anomalies and model/skill-usage summaries; skip if you don\'t want this observability report)',
+        'improvement-optimizer': 'improvement-optimizer (read-only persona that drafts fixes for recurring failures as text for you to review; opt-in)',
       }[persona];
-      const include = await askYesNo(rl, `\nInclude ${label}?`, true);
+      const include = await askYesNo(rl, `\nInclude ${label}?`, !OPT_IN_PERSONAS.includes(persona));
       if (include) selected.push(persona);
     }
     let researcherSelected = await askYesNo(
