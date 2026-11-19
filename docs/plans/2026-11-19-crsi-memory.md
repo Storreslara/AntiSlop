@@ -49,9 +49,11 @@ Goal clauses (each maps to a unit criterion; see the appendix CHK items):
    - `templates/persona-protocol*.md`
    An attempt on them cannot reach `worked` unless `escaped_rate` did not rise and, where recorded, a Loop B replay (`heldout <id> --replay pass|fail`) passed. A rise in `escaped_rate` forces `worse`.
 7. **Surfaces and direction.** `propose` classifies every target path:
-   - `open`: persona prompts, protocol, skills, contract template, commands
-   - `tighten-only`: the numeric files in D6, plus `bin/ladder-tier.sh`, `bin/contract-guard.js` and `templates/persona-config.schema.json`
-   - `closed`: everything else, including hook gates
+   Exact lists, checked in this order, first match wins (made exact 2026-11-19 while writing contract il-propose):
+   - `tighten-only`: `bin/review-precheck.sh`, `hooks/scripts/reviewer-tier.sh`, `bin/unit-size.sh`, `bin/ladder-tier.sh`, `bin/contract-guard.js`, `templates/persona-config.schema.json`
+   - `open`: `agents/*.md`, `templates/persona-protocol*.md`, `templates/protocol-digest.md`, `skills/**`, `commands/*.md` (the contract shape lives in the protocol; there is no separate contract template file)
+   - `closed`: everything else, including every other `hooks/` file
+   A `.claude/<p>` target is refused unless `--project-specific` is given; it is then classed as `<p>` and recorded as an intended divergence (G5).
    A `tighten-only` proposal must declare `direction: tighten`. `loosen` is refused unless `.improvementLedger.openSurfaces` in persona-config names that surface; when the key is absent, nothing is open. A `closed` target is refused. Direction is *declared* by the optimizer and shown to the owner. It is not proven.
 8. **Optimizer form.** This is a persona, not a skill, because a skill runs with its invoker's tools and so cannot prove it never applies an edit. `agents/improvement-optimizer.md` has `model: sonnet`, `tools: Read, Grep, Glob`, no `memory:` field (memory auto-grants Write and Edit), and the slim protocol tier. It returns proposals as text. `commands/improvement-review.md` runs `collect` and `digest`, spawns the persona, saves each returned patch, and calls `propose`. `bin/improvement-ledger.js` has no apply path: it uses `git apply` only with `--check`.
 9. **Advisory outcomes (separable, U4).** Under `reviewGating.mode: off` only, the reviewer runs `improvement-ledger.js advisory <task-id> PASS|FAIL --classes <csv> --tier <t>`. Class labels only. It writes only `advisory-outcomes.jsonl`. Under `enforce` it is a no-op (exit 0, nothing written). ADR-0038 gets a dated amendment saying `off` now writes this ledger line but still no marker, so the 2-FAIL cap, ratchet and `fail-count.sh` stay unaware of it.
@@ -185,9 +187,9 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 - [`contracts/il-ledger.md`](crsi-memory/contracts/il-ledger.md): written, lane full
 - [`contracts/il-collect.md`](crsi-memory/contracts/il-collect.md): written, lane small
 - [`contracts/il-gates.md`](crsi-memory/contracts/il-gates.md): written, lane small
-- `contracts/il-advisory.md`: pending
-- `contracts/il-export.md`: pending
-- `contracts/il-propose.md`: pending
+- [`contracts/il-advisory.md`](crsi-memory/contracts/il-advisory.md): written, lane full
+- [`contracts/il-export.md`](crsi-memory/contracts/il-export.md): written, lane small
+- [`contracts/il-propose.md`](crsi-memory/contracts/il-propose.md): written, lane small
 - `contracts/il-rescore.md`: pending
 - `contracts/il-optimizer.md`: pending
 - `contracts/il-rescore-prompt.md`: pending
