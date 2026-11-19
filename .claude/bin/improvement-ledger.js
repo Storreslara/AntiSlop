@@ -470,7 +470,31 @@ function rescore(...args) {
   save(root, ledger);
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout, rescore };
+function digest(...args) {
+  const { root, rest } = parseArgs(args);
+  const { opt } = flags(rest, ['--max-bytes'], []);
+  const cap = opt['--max-bytes'] === undefined ? 8000 : Number(opt['--max-bytes']);
+  if (!Number.isInteger(cap) || cap < 1) usage('--max-bytes needs a positive integer');
+  const all = loadLedger(root).problems.flatMap((p) => (p.attempts || []).map((a) => ({ ...a, problem: p.id })));
+  all.sort((a, b) => Date.parse(b.ts || 0) - Date.parse(a.ts || 0));
+  const counts = {};
+  all.forEach((a) => { counts[a.status] = (counts[a.status] || 0) + 1; });
+  const totals = `totals: attempts=${all.length} ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ')}`.trim();
+  const line = (a) => `${a.id} ${a.status} predicted=${a.predicted} verdict=${(a.observed && a.observed.verdict) || '-'} reason=${a.reason || '-'}`;
+  const out = [totals];
+  let used = Buffer.byteLength(totals) + 1;
+  let shown = 0;
+  for (const a of all) {
+    const row = line(a);
+    const room = Buffer.byteLength(`truncated: ${all.length - shown} attempts`) + 1;
+    if (used + Buffer.byteLength(row) + 1 + (shown + 1 < all.length ? room : 0) > cap) break;
+    out.push(row); used += Buffer.byteLength(row) + 1; shown += 1;
+  }
+  if (shown < all.length) out.push(`truncated: ${all.length - shown} attempts`);
+  process.stdout.write(`${out.join('\n')}\n`);
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout, rescore, digest };
 const [cmd, ...rest] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail | rescore [--project <dir>]');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail | rescore [--project <dir>] | digest [--max-bytes <n>] [--project <dir>]');
 COMMANDS[cmd](...rest);
