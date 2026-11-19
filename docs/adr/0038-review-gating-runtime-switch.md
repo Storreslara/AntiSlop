@@ -78,3 +78,12 @@ installs stay on `enforce`. `--update` and `--overwrite` never add the key.
 Config-drift detection treats any later change from the committed `off` as
 drift (`drift fields=reviewGating.mode`). The decision recorded above is
 otherwise unchanged.
+
+## Amendment (2026-11-19): advisory outcome records
+
+Under `off`, the reviewer now runs `improvement-ledger.js advisory`, which
+appends one `{ts, unit, verdict, classes, tier}` line to
+`.claude/improvement-ledger/advisory-outcomes.jsonl` (class labels only). It
+still writes no marker, so the 2-FAIL cap, the ratchet and `fail-count.sh`
+never see it. Under `enforce` or an absent key the command exits 0 and writes
+nothing. The decision recorded above is otherwise unchanged.

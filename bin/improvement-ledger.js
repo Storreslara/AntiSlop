@@ -4,10 +4,11 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { readMarkers, failClasses } = require('./outcome-classes');
+const { CLASSES, readMarkers, failClasses } = require('./outcome-classes');
 
 const LEDGER = path.join('.claude', 'improvement-ledger', 'ledger.json');
 const MAX_BYTES = 200;
+const ADVISORY = path.join('.claude', 'improvement-ledger', 'advisory-outcomes.jsonl');
 
 function fail(msg) { process.stderr.write(`improvement-ledger.js: ${msg}\n`); process.exit(1); }
 
@@ -198,7 +199,24 @@ function gateFp(...args) {
   fs.appendFileSync(path.join(root, GATE_FP), `${JSON.stringify({ ts: new Date().toISOString(), gate, ref, reason })}\n`);
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp };
+function advisory(...args) {
+  const { root, rest: [unit, verdict, ...rest] } = parseArgs(args);
+  const usage = (m) => { process.stderr.write(`improvement-ledger.js: ${m}\n`); process.exit(2); };
+  const opt = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
+  const classes = opt('--classes');
+  const tier = opt('--tier');
+  if (!unit || !['PASS', 'FAIL'].includes(verdict) || !classes || !tier) usage('usage: advisory <task-id> PASS|FAIL --classes <csv> --tier <haiku|sonnet|opus|unknown>');
+  const labels = classes.split(',');
+  const bad = labels.find((c) => !CLASSES.some(([name]) => name === c));
+  if (bad) usage(`unknown class ${bad}`);
+  if (!['haiku', 'sonnet', 'opus', 'unknown'].includes(tier)) usage(`bad tier ${tier}`);
+  if (readConfig(root).mode !== 'off') return;
+  const file = path.join(root, ADVISORY);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), unit, verdict, classes: labels, tier })}\n`);
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory };
 const [cmd, ...rest] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>"');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t>');
 COMMANDS[cmd](...rest);

@@ -141,5 +141,24 @@ if [ "$r1$r2" = 00 ] && [ "$(jq '.totals.escaped_defects' "$NG/.claude/improveme
   ok "(ilh-6) collect without git history exits 0 with escaped_defects null"
 else bad "(ilh-6) collect without git history exits 0 with escaped_defects null"; fi
 
+AD="$T/ad"; mkdir -p "$AD/.claude"
+echo '{"reviewGating":{"mode":"off"}}' > "$AD/.claude/persona-config.json"
+(cd "$AD" && node "$IL" advisory t1 FAIL --classes vacuous --tier haiku >/dev/null 2>&1); rc=$?
+(cd "$AD" && node "$IL" advisory t2 PASS --classes bogus --tier haiku >/dev/null 2>&1); rb=$?
+(cd "$AD" && node "$IL" advisory t3 PASS --classes vacuous --tier gpt >/dev/null 2>&1); rt=$?
+AO="$AD/.claude/improvement-ledger/advisory-outcomes.jsonl"
+if [ "$rc" = 0 ] && [ "$rb" = 2 ] && [ "$rt" = 2 ] && [ "$(wc -l < "$AO")" = 1 ] && [ "$(jq -r '[.unit,.verdict,(.classes|join(",")),.tier]|join(" ")' "$AO")" = "t1 FAIL vacuous haiku" ] && [ ! -e "$AD/.claude/reviewed" ] && [ "$(bash "$ROOT/bin/fail-count.sh" t1 "$AD")" = 0 ]; then
+  ok "(il-11) advisory under off appends one labels-only line and writes no marker"
+else bad "(il-11) advisory under off appends one labels-only line and writes no marker"; fi
+
+EN="$T/en"; mkdir -p "$EN/.claude"; NK="$T/nk"; mkdir -p "$NK/.claude"
+echo '{"reviewGating":{"mode":"enforce"}}' > "$EN/.claude/persona-config.json"
+echo '{}' > "$NK/.claude/persona-config.json"
+(cd "$EN" && node "$IL" advisory t1 FAIL --classes vacuous --tier haiku >/dev/null 2>&1); r1=$?
+(cd "$NK" && node "$IL" advisory t1 FAIL --classes vacuous --tier haiku >/dev/null 2>&1); r2=$?
+if [ "$r1$r2" = 00 ] && [ ! -e "$EN/.claude/improvement-ledger" ] && [ ! -e "$NK/.claude/improvement-ledger" ]; then
+  ok "(il-12) advisory under enforce or an absent key exits 0 and writes nothing"
+else bad "(il-12) advisory under enforce or an absent key exits 0 and writes nothing"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
