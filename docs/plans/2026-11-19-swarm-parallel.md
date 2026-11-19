@@ -209,4 +209,7 @@ Contracts (linked as written; measured lane from `unit-size.sh --contract` under
 - [sp-probe](swarm-parallel/contracts/sp-probe.md): measured small (files=1); dispatched with `--at-least medium` so its stop writes the flag it measures.
 - [sp-record](swarm-parallel/contracts/sp-record.md): small (files=1).
 - [sp-flags](swarm-parallel/contracts/sp-flags.md): full (files=9, sensitive).
+- [sp-route](swarm-parallel/contracts/sp-route.md): full (files=9, sensitive); after sp-flags.
+- [sp-stamp](swarm-parallel/contracts/sp-stamp.md): full (files=7, sensitive); after sp-flags.
+- [sp-proof](swarm-parallel/contracts/sp-proof.md): full (files=5, sensitive); after sp-stamp.
 Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-wave, sp-join, sp-docs.
