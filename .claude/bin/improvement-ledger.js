@@ -124,7 +124,52 @@ function collect(...args) {
   fs.appendFileSync(path.join(dir, 'signals.jsonl'), `${JSON.stringify(line)}\n`);
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem, collect };
+const RA = 'review-audit.log';
+const GATES = [
+  { gate: 'dispatch-hygiene.sh', rationale: 'Dispatch prompts must not inline on-disk artifacts, re-dispatch PASSed units or skip the baseline.', should_catch: 'An Agent spawn whose prompt inlines a file, repeats a PASSed unit or omits the baseline.', log_source: null },
+  { gate: 'graph-update.sh', rationale: 'Keep the code graph current after edits.', should_catch: 'An Edit or Write that leaves the graph stale.', log_source: null },
+  { gate: 'harness-integrity-gate.sh', rationale: 'The harness control surface must not be edited by a gated persona.', should_catch: 'A Write or Edit into the harness control surface.', log_source: RA },
+  { gate: 'human-decision-gate.sh', rationale: 'Retired stub kept for A/B parity; allows every call.', should_catch: 'Nothing: the gate is retired.', log_source: null },
+  { gate: 'lint-on-edit.sh', rationale: 'Lint problems should surface at edit time, not at review.', should_catch: 'An edit that introduces a lint failure.', log_source: null },
+  { gate: 'microworld-rerun.sh', rationale: 'Edits under a microworld bundle must re-run its checks.', should_catch: 'A microworld edit with no re-run.', log_source: 'microworld-audit.log' },
+  { gate: 'protected-paths.sh', rationale: 'Configured protected paths must not be written.', should_catch: 'A Write or Edit to a protected path.', log_source: null },
+  { gate: 'reviewed-path-gate.sh', rationale: 'Only the reviewer may write review markers under .claude/reviewed.', should_catch: 'A non-reviewer Write or Edit into .claude/reviewed.', log_source: RA },
+  { gate: 'reviewer-route-gate.sh', rationale: 'Only the orchestrator routes to the reviewer, one unit at a time.', should_catch: 'A writer messaging the reviewer, or a second unit dispatched mid-review.', log_source: null },
+  { gate: 'session-start.sh', rationale: 'Record the session start HEAD and project state for later gates.', should_catch: 'A session that starts without its baseline recorded.', log_source: null },
+  { gate: 'stop-gate.sh', rationale: 'A turn must not end with a red suite, no status, or an unreviewed unit.', should_catch: 'A stop with failing tests or a completed unit awaiting review.', log_source: null },
+  { gate: 'task-gate.sh', rationale: 'An impl task may complete only with a reviewer PASS marker.', should_catch: 'A task completion with no PASS marker.', log_source: RA },
+  { gate: 'writer-scope-gate.sh', rationale: 'A writer must edit only the files its contract lists.', should_catch: 'A commit touching a path outside the unit scope.', log_source: null },
+];
+const GATE_FP = path.join('.claude', 'improvement-ledger', 'gate-fp.jsonl');
+
+function countLines(file, needle) {
+  try { return fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.includes(needle)).length; } catch (e) { return 0; }
+}
+
+function gates(...args) {
+  const i = args.indexOf('--project');
+  const project = i >= 0 ? args[i + 1] : '.';
+  const rows = GATES.map((g) => ({
+    ...g,
+    caught: g.log_source ? countLines(path.join(project, '.claude', g.log_source), g.gate.replace(/\.sh$/, '')) : null,
+    false_positives: countLines(path.join(project, GATE_FP), `"gate":"${g.gate}"`),
+  }));
+  if (args.includes('--json')) { process.stdout.write(`${JSON.stringify(rows)}\n`); return; }
+  rows.forEach((r) => process.stdout.write(`${r.gate}\tcaught=${r.caught === null ? 'null' : r.caught}\tfalse_positives=${r.false_positives}\t${r.rationale}\n`));
+}
+
+function gateFp(gate, ref, ...rest) {
+  const usage = (m) => { process.stderr.write(`improvement-ledger.js: ${m}\n`); process.exit(2); };
+  const i = rest.indexOf('--reason');
+  const reason = i >= 0 ? rest[i + 1] : undefined;
+  if (!gate || !ref || !reason) usage('usage: gate-fp <gate> <ref> --reason "<text>"');
+  if (!GATES.some((g) => g.gate === gate)) usage(`unknown gate ${gate}`);
+  if (Buffer.byteLength(reason) > MAX_BYTES) usage(`reason over ${MAX_BYTES} bytes`);
+  fs.mkdirSync(path.dirname(GATE_FP), { recursive: true });
+  fs.appendFileSync(GATE_FP, `${JSON.stringify({ ts: new Date().toISOString(), gate, ref, reason })}\n`);
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp };
 const [cmd, ...rest] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>]');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>"');
 COMMANDS[cmd](...rest);
