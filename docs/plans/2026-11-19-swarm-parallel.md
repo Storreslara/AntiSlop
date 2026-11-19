@@ -205,5 +205,8 @@ contract); `bash tests/harness-integrity-gate.test.sh` and `bash tests/escalatio
 
 ## Dispatch section
 
-Contracts (linked as written; none yet): `docs/plans/swarm-parallel/contracts/`.
+Contracts (linked as written; measured lane from `unit-size.sh --contract` under a scratch `CLAUDE_PROJECT_DIR`):
+- [sp-probe](swarm-parallel/contracts/sp-probe.md): measured small (files=1); dispatched with `--at-least medium` so its stop writes the flag it measures.
+- [sp-record](swarm-parallel/contracts/sp-record.md): small (files=1).
+- [sp-flags](swarm-parallel/contracts/sp-flags.md): full (files=9, sensitive).
 Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-wave, sp-join, sp-docs.
