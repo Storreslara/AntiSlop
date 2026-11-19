@@ -252,5 +252,75 @@ if [ "$(basename "$EF")" = "$(printf %s "$(realpath "$EP")" | sha256sum | cut -c
   ok "(il-15) export file is named by the realpath hash"
 else bad "(il-15) export file is named by the realpath hash"; fi
 
+PR="$(mktemp -d "$T/pr.XXXX")"; PP="$(mktemp -d "$T/pp.XXXX")"
+git -C "${PR:?}" init -q
+for f in bin/unit-size.sh bin/cli.js agents/reviewer.md agents/x.md skills/x/SKILL.md .claude/agents/x.md; do
+  mkdir -p "${PR:?}/$(dirname "$f")"; echo base > "${PR:?}/$f"
+done
+printf '{}\n' > "${PR:?}/.claude/persona-config.json"
+echo '.claude/persona-config.json' >> "${PR:?}/.git/info/exclude"
+git -C "${PR:?}" add -A; git -C "${PR:?}" -c user.name=t -c user.email=t@t commit -q -m base
+mkpatch() { echo changed >> "${PR:?}/$1"; git -C "${PR:?}" diff -- "$1" > "$PP/$2"; git -C "${PR:?}" checkout -q -- "$1"; }
+mkpatch skills/x/SKILL.md skill.patch; mkpatch bin/unit-size.sh size.patch; mkpatch bin/cli.js cli.patch
+mkpatch agents/reviewer.md rev.patch; mkpatch agents/x.md ax.patch; mkpatch .claude/agents/x.md cx.patch
+LP="${PR:?}/.claude/improvement-ledger/ledger.json"
+pl() { (cd "${PR:?}" && node "$IL" "$@" 2>&1); }
+pl init >/dev/null; pl open-problem "prop" >/dev/null
+nat() { jq '[.problems[0].attempts[]] | length' "$LP"; }
+
+o1="$(pl propose 1 --patch "$PP/skill.patch")"; r1=$?
+o2="$(pl propose 1 --patch "$PP/skill.patch" --predict fail_rate:sideways)"; r2=$?
+n0="$(nat)"
+o3="$(pl propose 1 --patch "$PP/skill.patch" --predict fail_rate:down)"; r3=$?
+if [ "$r1" = 2 ] && [ "$r2" = 2 ] && [ "$n0" = 0 ] && [ "$r3" = 0 ] && [ "$(nat)" = 1 ] \
+  && [ "$(jq -r '.problems[0].attempts[0].predicted' "$LP")" = fail_rate:down:10 ]; then
+  ok "(il-16) propose needs a valid --predict metric:direction"
+else bad "(il-16) propose needs a valid --predict metric:direction"; fi
+
+pl propose 1 --patch "$PP/size.patch" --predict fail_rate:down --direction loosen >/dev/null; r1=$?
+pl propose 1 --patch "$PP/size.patch" --predict fail_rate:down >/dev/null; r2=$?
+pl propose 1 --patch "$PP/cli.patch" --predict fail_rate:down --direction tighten >/dev/null; r3=$?
+n1="$(nat)"
+echo '{"improvementLedger":{"openSurfaces":["bin/unit-size.sh"]}}' > "${PR:?}/.claude/persona-config.json"
+pl propose 1 --patch "$PP/size.patch" --predict fail_rate:down --direction loosen >/dev/null; r4=$?
+if [ "$r1" = 2 ] && [ "$r2" = 2 ] && [ "$r3" = 2 ] && [ "$n1" = 1 ] && [ "$r4" = 0 ] && [ "$(nat)" = 2 ]; then
+  ok "(il-17) propose classifies targets: loosen needs openSurfaces, closed refused"
+else bad "(il-17) propose classifies targets: loosen needs openSurfaces, closed refused"; fi
+
+pl propose 1 --patch "$PP/rev.patch" --predict escaped_rate:down >/dev/null
+RID="$(jq -r '.problems[0].attempts[] | select(.targets[0]=="agents/reviewer.md") | .id' "$LP")"
+SID="$(jq -r '.problems[0].attempts[0].id' "$LP")"
+pl heldout "$RID" --replay maybe >/dev/null; r1=$?
+pl heldout "$RID" --replay pass >/dev/null; r2=$?
+if [ "$(jq -c '.problems[0].attempts[] | select(.id=="'"$RID"'") | [.heldout_required,.heldout_replay]' "$LP")" = '[true,"pass"]' ] \
+  && [ "$(jq -c '.problems[0].attempts[] | select(.id=="'"$SID"'") | .heldout_required' "$LP")" = false ] && [ "$r1" = 2 ] && [ "$r2" = 0 ]; then
+  ok "(il-18) heldout_required follows D6 paths and heldout stores the replay"
+else bad "(il-18) heldout_required follows D6 paths and heldout stores the replay"; fi
+
+pl decide "$SID" reject >/dev/null; r1=$?
+pl decide "$SID" amend --reason why >/dev/null; r2=$?
+pl decide "$SID" reject --reason "$(printf 'x%.0s' $(seq 1 201))" >/dev/null; r3=$?
+pl decide "$SID" reject --reason "too loose" >/dev/null; r4=$?
+if [ "$r1" = 2 ] && [ "$r2" = 2 ] && [ "$r3" = 2 ] && [ "$r4" = 0 ] \
+  && [ "$(jq -c '.problems[0].attempts[0] | [.status,.reason]' "$LP")" = '["rejected","too loose"]' ]; then
+  ok "(il-19) decide needs --reason to reject and --patch to amend"
+else bad "(il-19) decide needs --reason to reject and --patch to amend"; fi
+
+pl propose 1 --patch "$PP/cx.patch" --predict fail_rate:down >/dev/null; r1=$?
+pl propose 1 --patch "$PP/cx.patch" --predict fail_rate:down --project-specific >/dev/null; r2=$?
+pl propose 1 --patch "$PP/ax.patch" --predict fail_rate:down >/dev/null
+if [ "$r1" = 2 ] && [ "$r2" = 0 ] \
+  && [ "$(jq -r '.problems[0].attempts[] | select(.targets[0]==".claude/agents/x.md") | .intended_divergence' "$LP")" = .claude/agents/x.md ] \
+  && [ "$(jq -c '.problems[0].attempts[] | select(.targets[0]=="agents/x.md") | .intended_divergence' "$LP")" = null ]; then
+  ok "(il-20) .claude targets need --project-specific and record the divergence"
+else bad "(il-20) .claude targets need --project-specific and record the divergence"; fi
+
+pl decide "$SID" amend --reason "narrower" --patch "$PP/skill.patch" >/dev/null; r1=$?
+pl decide "$SID" approve >/dev/null; pl collect >/dev/null; pl gates >/dev/null
+if [ "$r1" = 0 ] && [ -z "$(git -C "${PR:?}" status --porcelain -- . ':!.claude/improvement-ledger')" ] \
+  && [ "$(cat "${PR:?}/skills/x/SKILL.md")" = base ] && [ "$(cat "${PR:?}/agents/reviewer.md")" = base ]; then
+  ok "(il-21) no subcommand changes the tracked tree"
+else bad "(il-21) no subcommand changes the tracked tree"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0

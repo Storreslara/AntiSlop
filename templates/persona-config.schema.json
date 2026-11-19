@@ -60,6 +60,12 @@
     "improvementLedger": {
       "type": "object",
       "properties": {
+        "openSurfaces": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Tighten-only surfaces (for example `bin/unit-size.sh`) on which `improvement-ledger.js propose` accepts `--direction loosen`. An absent key or `[]` opens nothing."
+        },
         "export": {
           "type": "boolean",
           "default": false,
