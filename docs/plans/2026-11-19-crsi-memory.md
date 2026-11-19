@@ -137,7 +137,7 @@ Acceptance:
 Affected files: `bin/improvement-ledger.js` (`rescore`), `tests/improvement-ledger.test.sh`, `CHANGELOG.md`.
 Acceptance:
 - AC1. `(il-22)`: an approved patch that `git apply --check -R` accepts is marked `applied` with `applied_ts`, and an unapplied one stays `approved`. Mutation: test with forward `--check` instead of `-R` and it FAILs.
-- AC2. `(il-23)`: fixture rates of baseline 0.50 and after 0.20 for `fail_rate down window 4` give `worked`; 0.48 gives `no_change`; 0.70 gives `worse`; 3 post units give `inconclusive`. Mutation: widen the band to 50% and it FAILs.
+- AC2. `(il-23)`: for `fail_rate down window 20` with baseline 12/20, after 8/20 gives `worked`, 11/20 gives `no_change`, 16/20 gives `worse`, and 3 post units give `inconclusive`. Mutation: widen the band to 50% (8/20 becomes `no_change`) or drop it (11/20 becomes `worked`) and it FAILs. (Revised 2026-11-19 while writing contract il-rescore: the earlier figures 0.20, 0.48 and 0.70 cannot occur at window 4, where rates are multiples of 0.25.)
 - AC3. `(il-24)`: a held-out-required attempt with a falling `fail_rate` but rising `escaped_rate` gives `worse`; `heldout <id> --replay fail` also gives `worse`. Mutation: ignore the held-out rule and it FAILs.
 
 ### U8 `il-optimizer` (lane full: `agents/`, `bin/cli.js`, `tests/validate.sh`)
@@ -190,9 +190,9 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 - [`contracts/il-advisory.md`](crsi-memory/contracts/il-advisory.md): written, lane full
 - [`contracts/il-export.md`](crsi-memory/contracts/il-export.md): written, lane small
 - [`contracts/il-propose.md`](crsi-memory/contracts/il-propose.md): written, lane small
-- `contracts/il-rescore.md`: pending
-- `contracts/il-optimizer.md`: pending
-- `contracts/il-rescore-prompt.md`: pending
+- [`contracts/il-rescore.md`](crsi-memory/contracts/il-rescore.md): written, lane small
+- [`contracts/il-optimizer.md`](crsi-memory/contracts/il-optimizer.md): written, lane full
+- [`contracts/il-rescore-prompt.md`](crsi-memory/contracts/il-rescore-prompt.md): written, lane full
 - `contracts/il-docs.md`: pending
 
 Criteria scripts: [`criteria/il-ledger-parity.sh`](crsi-memory/criteria/il-ledger-parity.sh) is written. Running it at HEAD prints `parity: 356 lines`, and a simulated `CLASSES` mutation makes `cmp` differ (both measured 2026-11-19). `criteria/il-docs.sh` is pending.

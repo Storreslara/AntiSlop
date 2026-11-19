@@ -30,6 +30,7 @@ Companion to `plan.md`. Plan rules require these sections at 6 or more units.
 - 2026-11-19 Terminology consistency: Q "Harness" in the request collides with CONTEXT.md's Harness (Claude Code itself). Which term should the plan use? → A: "persona-system edit"; "improvement ledger" replaces "universal memory" (coordinator)
 - 2026-11-19 Completion / acceptance signals: Q What proves the optimizer can never apply an edit? → A (self-resolved): tools exactly `Read, Grep, Glob`, no `memory:` line, and no bare `git apply` (U8 AC1, AC4); every subcommand leaves the tracked tree clean (U6 AC6)
 - 2026-11-19 Completion / acceptance signals: Q Should the rest of the paper be read before the spec is final? → A: read in full (owner, Q6 of round 0)
+- 2026-11-19 Functional scope & success criteria: Q Which exact paths does D7 class as tighten-only, open or closed? → A (self-resolved): D7 was rewritten to exact path lists, checked in order, first match wins; `hooks/scripts/reviewer-tier.sh` is tighten-only, every other `hooks/` file is closed, and a `.claude/<p>` target needs `--project-specific`. This was a spec-writer decision made while writing contract il-propose, not an owner decision; the owner may override it.
 
 ## Constitution check (.claude/constitution.md v1.2.0)
 - P1 "Verify, don't assume": satisfied. Brief claims were re-measured. U1 AC1 was changed after measuring that a direct snapshot `cmp` fails at baseline.
