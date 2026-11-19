@@ -3,6 +3,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
+const { readMarkers, failClasses } = require('./outcome-classes');
 
 const LEDGER = path.join('.claude', 'improvement-ledger', 'ledger.json');
 const MAX_BYTES = 200;
@@ -65,7 +67,64 @@ function openProblem(name) {
   process.stdout.write(`${id}\n`);
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem };
-const [cmd, arg] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>"');
-COMMANDS[cmd](arg);
+function readConfig(project) {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(project, '.claude', 'persona-config.json'), 'utf8'));
+    return { version: c.pluginVersion || null, mode: c.reviewGating && c.reviewGating.mode === 'off' ? 'off' : 'enforce' };
+  } catch (e) { return { version: null, mode: 'enforce' }; }
+}
+
+function fixCommits(project) {
+  const out = execFileSync('git', ['log', '--format=%ct%x09%s'], { cwd: project, encoding: 'utf8' });
+  return out.split('\n').filter(Boolean).map((l) => { const i = l.indexOf('\t'); return { ms: Number(l.slice(0, i)) * 1000, subject: l.slice(i + 1) }; });
+}
+
+function refutation(blocks) {
+  const r = { confirmed: 0, refuted: 0, uncertain: 0 };
+  blocks.forEach((b) => {
+    const m = /^refutation: confirmed=(\d+) refuted=(\d+) uncertain=(\d+)/m.exec(b.text);
+    if (m) { r.confirmed += +m[1]; r.refuted += +m[2]; r.uncertain += +m[3]; }
+  });
+  return r;
+}
+
+function unitRow(id, u, commits) {
+  const last = u.blocks[u.blocks.length - 1];
+  const tier = last && /^tier: (\S+)/m.exec(last.text);
+  const stamps = u.blocks.map((b) => b.ts).concat(u.passTs || []).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const passMs = Date.parse(u.passTs);
+  const escaped = u.passTs ? commits.filter((c) => c.subject.startsWith(`fix(${id})`) && c.ms > passMs).length : 0;
+  return {
+    escaped,
+    row: { id, first_ts: stamps[0] || null, pass_ts: u.passTs, fail_blocks: u.blocks.length, fail_classes: failClasses(u.blocks), tier: tier ? tier[1] : null, refutation: refutation(u.blocks) },
+  };
+}
+
+function collect(...args) {
+  const i = args.indexOf('--project');
+  const project = i >= 0 ? args[i + 1] : execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  if (!project) fail('usage: collect [--project <dir>]');
+  const reviewed = path.join(project, '.claude', 'reviewed');
+  const markers = fs.existsSync(reviewed) ? readMarkers(reviewed) : {};
+  const commits = fixCommits(project);
+  const built = Object.entries(markers).map(([id, u]) => unitRow(id, u, commits));
+  const units = built.map((b) => b.row);
+  const cfg = readConfig(project);
+  const totals = {
+    units: units.length,
+    pass: units.filter((u) => u.pass_ts).length,
+    fail_blocks: units.reduce((n, u) => n + u.fail_blocks, 0),
+    cap_hit: units.filter((u) => u.fail_blocks >= 2).length,
+    overturned: fs.existsSync(reviewed) ? fs.readdirSync(reviewed).filter((n) => n.endsWith('.fail.overturned')).length : 0,
+    escaped_defects: built.reduce((n, b) => n + b.escaped, 0),
+  };
+  const dir = path.join(project, '.claude', 'improvement-ledger');
+  fs.mkdirSync(dir, { recursive: true });
+  const line = { ts: new Date().toISOString(), plugin_version: cfg.version, gating_mode: cfg.mode, totals, units };
+  fs.appendFileSync(path.join(dir, 'signals.jsonl'), `${JSON.stringify(line)}\n`);
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect };
+const [cmd, ...rest] = process.argv.slice(2);
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>]');
+COMMANDS[cmd](...rest);

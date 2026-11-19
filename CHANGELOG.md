@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Signal collection (il-collect).** `bin/improvement-ledger.js collect [--project <dir>]` appends one counts-and-class-labels line (totals, per-unit rows, escaped defects) to `.claude/improvement-ledger/signals.jsonl`, never block text. Pins `(il-5)` to `(il-7)` in `tests/improvement-ledger.test.sh`.
 - **Improvement ledger and shared outcome classes (il-ledger).** `bin/outcome-classes.js` now holds `CLASSES`, `readMarkers` and `failClasses` for `scripts/unit-outcomes.js` (output unchanged); `bin/improvement-ledger.js` adds `init`, `validate` and `open-problem`, both ship through `BIN_HELPER_FILES`, and `.claude/improvement-ledger/` is gitignored. Pins `(il-1)` to `(il-4)` in `tests/improvement-ledger.test.sh`.
 - **Fresh installs ship review gating off (gate-default-off).** `bin/cli.js` writes `reviewGating: { mode: "off" }` into the fresh-install skeleton only; `--update` and `--overwrite` never add the key, and the reader rule is unchanged (absent or junk means `enforce`), so existing installs stay on `enforce`. `/install-antislop` now always writes the key and lists `off` first; ADR-0038 amended, trust-model row 13 now points at `bin/harness-integrity.sh`.
 - **Low-risk path class in the reviewer tier (tier-path-rule).** `hooks/scripts/reviewer-tier.sh` prints `sonnet` at any size when every changed file is docs, fixtures or tests (`LOW_RISK_PATHS` in `hooks/scripts/lib/sensitive-paths.sh`); a FAIL record, a sensitive path and every unmeasurable input still print `opus`, and a mixed diff keeps the size rule.
