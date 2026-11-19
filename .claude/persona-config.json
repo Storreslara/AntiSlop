@@ -46,7 +46,7 @@
     ".claude/agents/lead-programmer.md": "a1e4d11edcf03886e9485b8ceae98e0bd09fd30c97d71d3c58fcbec5bb72b89e",
     ".claude/agents/spec-master.md": "1234b924b824149c0822eacbbc6edc1a6154303b09859cd05a45d0c1fd53afb9",
     ".claude/agents/scribe.md": "cb78925a32407134cbe3784af1472d9cd608f950b1187eb8d165633f8247ec86",
-    ".claude/agents/reviewer.md": "26ae5dd41e32e975c0e6aead979d0030b9bf0e6da9fd4179ed48361aa5580c2f",
+    ".claude/agents/reviewer.md": "4daaa4c26081a8e905ae84c63b3595765fc692e0d90216492db1ef0a06b69320",
     ".claude/agents/milestone-auditor.md": "109b713c47f881f07037404551844f2fe3e144eb1f0c8b99b900d03f48307723",
     ".claude/agents/agent-auditor.md": "51b3082917c1a8129674913333460ddf009fffdf1cea42743bdd2bfc2358b022",
     ".claude/agents/researcher.md": "6833a01e22a647fe307ea06dbc33be2fd051895741ac49d0866b875bd8ac296b",
@@ -121,7 +121,7 @@
     ".claude/bin/refutation-brief.sh": "2e44ca8f44711d4b596ef25f9fa45adebadd39f2080f93699effe2ce7384a3f6",
     ".claude/hooks/scripts/lib/normalize-path.sh": "0299b58442e15d2c3b320986007f1a8bc4750362531f0b9019435a540f4487b1",
     ".claude/bin/outcome-classes.js": "c72eb6989e3d1c6632740a1accd05dc998874523f3162a11d5557b6f2a0ba820",
-    ".claude/bin/improvement-ledger.js": "76ed16971445353b4822f65ee8f8bbfb2cbf4eae89daa352ee023a6c7e08febc"
+    ".claude/bin/improvement-ledger.js": "ca729db2fd9c1f1c2d3445324c57f04464bbec96539c08a5277a1b105590192d"
   },
   "humanReviewMode": "off",
   "defaultImplementerModel": "haiku",
