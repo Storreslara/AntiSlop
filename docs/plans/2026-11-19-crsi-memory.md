@@ -181,19 +181,19 @@ None blocking. Assumption A1 (escaped-defect convention) is listed above for the
 
 ## Dispatch section
 
-Contracts are not yet written; this spawn ends at the >5-step checkpoint. Planned paths:
-- `contracts/il-ledger.md`
-- `contracts/il-collect.md`
-- `contracts/il-gates.md`
-- `contracts/il-advisory.md`
-- `contracts/il-export.md`
-- `contracts/il-propose.md`
-- `contracts/il-rescore.md`
-- `contracts/il-optimizer.md`
-- `contracts/il-rescore-prompt.md`
-- `contracts/il-docs.md`
+Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatches them from. Status is either written (with the lane measured by `.claude/bin/unit-size.sh`) or pending.
+- [`contracts/il-ledger.md`](crsi-memory/contracts/il-ledger.md): written, lane full
+- [`contracts/il-collect.md`](crsi-memory/contracts/il-collect.md): written, lane small
+- [`contracts/il-gates.md`](crsi-memory/contracts/il-gates.md): written, lane small
+- `contracts/il-advisory.md`: pending
+- `contracts/il-export.md`: pending
+- `contracts/il-propose.md`: pending
+- `contracts/il-rescore.md`: pending
+- `contracts/il-optimizer.md`: pending
+- `contracts/il-rescore-prompt.md`: pending
+- `contracts/il-docs.md`: pending
 
-The criteria scripts are `criteria/il-ledger-parity.sh` and `criteria/il-docs.sh`, written with the contracts.
+Criteria scripts: [`criteria/il-ledger-parity.sh`](crsi-memory/criteria/il-ledger-parity.sh) is written. Running it at HEAD prints `parity: 356 lines`, and a simulated `CLASSES` mutation makes `cmp` differ (both measured 2026-11-19). `criteria/il-docs.sh` is pending.
 
 ## Scribe update hint
 
