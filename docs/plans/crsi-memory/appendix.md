@@ -64,7 +64,21 @@ Advisory ubiquitous-language pass on the draft:
 - Lens 3: eight new terms, listed in the Scribe hint.
 
 ## Marker-notes sweep
-`bash bin/marker-audit.sh . --notes --surface=<path>` was run for `bin/cli.js`, `agents/reviewer.md`, `hooks/scripts/session-start.sh` and `scripts/unit-outcomes.js`; the sweep was still running for the rest at writing time. On `bin/cli.js`: `spec=0`, `code=5`, `untagged=4`. Every untagged line names an already-dispatched unit (127, 144, 145, 148, 163), so none is a required input. No `NOTE[spec]` line was returned. This is best-effort only (`.claude/reviewed/` is untracked).
+`bash bin/marker-audit.sh . --notes --surface=<path>` was run, to completion, for:
+- `bin/cli.js`
+- `agents/reviewer.md`
+- `hooks/scripts/session-start.sh`
+- `scripts/unit-outcomes.js`
+- `tests/validate.sh`
+- `templates/persona-config.schema.json`
+- `docs/adr/0038`
+- `docs/self-improvement-loops.md`
+
+Correction (2026-11-19): an earlier draft of this section said no `NOTE[spec]` line was returned. That was written from a partial sweep and is wrong. Every untagged line names an already-dispatched unit, so none is a required input. The `NOTE[spec]` dispositions are:
+- `scripts/unit-outcomes.js` (fc-1, htd-1, ptr-u13a x2, ptr-u3b, rgh-h10): these concern `contractBlock`, `eraTier`, `gateG3`, rubric era and the README's `final_commit` wording. il-ledger moves only `CLASSES`, `readMarkers` and `failClasses`, and its parity criterion holds output byte-identical. Disposition: not affected; no step changes them.
+- `docs/adr/0038` (rgo-5: the still-armed list names only the privileged-name guard; rgo-6: the location of the review-join stamp): il-advisory adds a dated amendment there. Disposition: out of scope for il-advisory, which must not reword existing ADR lines. Recorded for scribe in the il-advisory contract's Do NOT touch list.
+
+This is best-effort only (`.claude/reviewed/` is untracked).
 
 Prior FAIL screen: no unit re-scopes an existing one. 186 `.fail` records exist; none has a `crsi`/`il-` task id (`ls .claude/reviewed | grep -c '^il-'` = 0).
 
