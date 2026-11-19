@@ -176,6 +176,18 @@ if echo "$config_drift_line" | grep -q ' config=drift '; then
   context_parts+=("Disarm-surface config drift since session baseline: ${drifted_fields:-unknown} (report only; see docs/plans/2026-08-25-harness-trust-gaps.md Step 4).")
 fi
 
+# Job 8: one-time prompt to rescore the improvement ledger after a plugin
+# version change. Never creates the ledger dir; any failure is ignored.
+il_dir="${dot}/improvement-ledger"
+if [ -d "$il_dir" ] && [ -n "$adapted_version" ]; then
+  il_seen="$(tr -d '[:space:]' < "${il_dir}/.version-seen" 2>/dev/null || true)"
+  [ -n "$il_seen" ] || il_seen=none
+  if [ "$il_seen" != "$adapted_version" ]; then
+    context_parts+=("improvement-ledger: plugin version changed ${il_seen} -> ${adapted_version}; run /antislop:improvement-review to rescore and draft proposals")
+    printf '%s\n' "$adapted_version" > "${il_dir}/.version-seen" 2>/dev/null || true
+  fi
+fi
+
 if [ "${#context_parts[@]}" -gt 0 ]; then
   joined="$(printf '%s\n\n' "${context_parts[@]}")"
   jq -n --arg msg "$joined" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $msg}}'

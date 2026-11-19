@@ -382,5 +382,23 @@ if [ "$(wc -c <<<"$small")" -le 4000 ] && [ -n "$k" ] && [ "$k" -gt 0 ] && ! gre
 else bad "(il-26) digest honours --max-bytes and ends a cut with truncated: <k> attempts (k=$k)"; fi
 rm -rf "$DG"
 
+ssh() { echo '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | CLAUDE_PROJECT_DIR="$1" env -u CLAUDE_PLUGIN_ROOT bash "$ROOT/hooks/scripts/session-start.sh" 2>/dev/null | jq -r '.hookSpecificOutput.additionalContext // ""'; }
+RS="$(mktemp -d)"; mkdir -p "$RS/.claude/improvement-ledger"; echo '{"pluginVersion":"0.2.0"}' > "$RS/.claude/persona-config.json"
+echo 0.1.0 > "$RS/.claude/improvement-ledger/.version-seen"
+o1="$(ssh "$RS")"; seen1="$(cat "$RS/.claude/improvement-ledger/.version-seen")"; o2="$(ssh "$RS")"
+rm "$RS/.claude/improvement-ledger/.version-seen"; o3="$(ssh "$RS")"
+if grep -qF 'improvement-ledger: plugin version changed 0.1.0 -> 0.2.0' <<<"$o1" && [ "$seen1" = 0.2.0 ] \
+  && ! grep -qF 'improvement-ledger:' <<<"$o2" && grep -qF 'none -> 0.2.0' <<<"$o3"; then
+  ok "(il-27) session start prompts once per plugin version change"
+else bad "(il-27) session start prompts once per plugin version change"; fi
+rm -rf "$RS"
+
+RN="$(mktemp -d)"; mkdir -p "$RN/.claude"; echo '{"pluginVersion":"0.2.0"}' > "$RN/.claude/persona-config.json"
+on="$(ssh "$RN")"; rc=$?
+if ! grep -qF 'improvement-ledger:' <<<"$on" && [ "$rc" = 0 ] && [ ! -e "$RN/.claude/improvement-ledger" ]; then
+  ok "(il-28) session start without a ledger dir stays silent and creates nothing"
+else bad "(il-28) session start without a ledger dir stays silent and creates nothing"; fi
+rm -rf "$RN"
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
