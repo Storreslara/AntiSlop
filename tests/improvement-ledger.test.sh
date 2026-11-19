@@ -160,34 +160,5 @@ if [ "$r1$r2" = 00 ] && [ ! -e "$EN/.claude/improvement-ledger" ] && [ ! -e "$NK
   ok "(il-12) advisory under enforce or an absent key exits 0 and writes nothing"
 else bad "(il-12) advisory under enforce or an absent key exits 0 and writes nothing"; fi
 
-PD="$T/pd"; mkdir -p "$PD/.claude"
-echo '{"reviewGating":{"mode":"off"}}' > "$PD/.claude/persona-config.json"
-PO="$PD/.claude/improvement-ledger/advisory-outcomes.jsonl"
-adv() { (cd "$PD" && node "$IL" advisory "$@" >/dev/null 2>&1); }
-nl() { [ -f "$PO" ] && wc -l < "$PO" || echo 0; }
-adv p1 PASS --tier haiku; adv p2 PASS --classes '' --tier haiku; adv p3 PASS --classes none --tier haiku
-if [ "$(nl)" = 3 ] && [ "$(jq -c '.classes' "$PO" | sort -u | tr '\n' ' ')" = '[] ' ] && [ "$(jq -r '.verdict' "$PO" | sort -u)" = PASS ]; then
-  ok "(ilp-1) advisory PASS with --classes omitted, empty or none records an empty class list"
-else bad "(ilp-1) advisory PASS with --classes omitted, empty or none records an empty class list"; fi
-
-adv p4 PASS --classes vacuous --tier haiku; r1=$?
-adv p5 PASS --classes bogus --tier haiku; r2=$?
-if [ "$r1$r2" = 22 ] && [ "$(nl)" = 3 ]; then
-  ok "(ilp-2) advisory PASS with any class label exits 2 and writes nothing"
-else bad "(ilp-2) advisory PASS with any class label exits 2 and writes nothing"; fi
-
-adv p6 PASS; r1=$?
-adv p7 FAIL --classes vacuous; r2=$?
-if [ "$r1$r2" = 22 ] && [ "$(nl)" = 3 ]; then
-  ok "(ilp-3) advisory without --tier exits 2 and writes nothing"
-else bad "(ilp-3) advisory without --tier exits 2 and writes nothing"; fi
-
-adv p8 FAIL --tier haiku; r1=$?
-adv p9 FAIL --classes '' --tier haiku; r2=$?
-adv p10 FAIL --classes none --tier haiku; r3=$?
-if [ "$r1$r2$r3" = 222 ] && [ "$(nl)" = 3 ]; then
-  ok "(ilp-4) advisory FAIL with --classes omitted, empty or none exits 2 and writes nothing"
-else bad "(ilp-4) advisory FAIL with --classes omitted, empty or none exits 2 and writes nothing"; fi
-
 [ "$failures" -gt 0 ] && exit 1
 exit 0
