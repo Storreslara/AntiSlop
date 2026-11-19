@@ -75,6 +75,7 @@ Affected files:
 - `bin/outcome-classes.js` (new)
 - `scripts/unit-outcomes.js`
 - `tests/unit-outcomes.test.js` (its era-null cutover test copies the script alone into a temp dir, so it must also copy `bin/outcome-classes.js` to `<tmp>/bin/`; added 2026-11-19 after the lead-programmer hit MODULE_NOT_FOUND)
+- `tests/fail-record-refutation.test.sh` (case (d) reads `CLASSES` as text; it must read `bin/outcome-classes.js`; added 2026-11-19 after validate.sh failed on it)
 - `bin/improvement-ledger.js` (new: `init`, `validate`, `open-problem`)
 - `bin/cli.js` (`BIN_HELPER_FILES` gains both, `OPERATIONAL_GITIGNORE_PATTERNS` gains `{{DOTDIR}}/improvement-ledger/`)
 - `.gitignore`
@@ -181,6 +182,8 @@ Mutation: rename one subcommand in the doc and it prints `5`.
 ## Open Questions
 
 None blocking. Assumption A1 (escaped-defect convention) is listed above for the owner to override.
+
+1. (from CHK21, 2026-11-19) `package.json` ships `agents/`, so the Claude Code plugin loader may expose `agents/improvement-optimizer.md` as the plugin agent `antislop:improvement-optimizer` (the plugin's other personas appear that way) whether or not `--yes` installs it into `.claude/agents/`. Recommended default: accept. The persona has no write or run tools, and opt-in governs only the project install. Alternative: ship its source outside `agents/` (for example a `templates/` file, like researcher), which changes U8.
 
 ## Dispatch section
 

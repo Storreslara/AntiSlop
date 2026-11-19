@@ -1,14 +1,14 @@
 Unit: il-ledger
 
 ## Objective
-Plan U1, D1-D3 in `docs/plans/2026-11-19-crsi-memory.md`. Move `CLASSES`, `readMarkers` and `failClasses` out of `scripts/unit-outcomes.js` into a new shipped module `bin/outcome-classes.js`, and have unit-outcomes `require('../bin/outcome-classes.js')`. Its output must be byte-identical. `tests/unit-outcomes.test.js` copies the script alone to a temp dir (era-null cutover test); also copy `bin/outcome-classes.js` to `<tmp>/bin/`.
+Plan U1, D1-D3. Move `CLASSES`, `readMarkers` and `failClasses` out of `scripts/unit-outcomes.js` into new shipped `bin/outcome-classes.js`, and have unit-outcomes `require('../bin/outcome-classes.js')`. Its output must be byte-identical. Tests reading the old path: `tests/unit-outcomes.test.js` (era-null cutover) must also copy `bin/outcome-classes.js` to `<tmp>/bin/`; `tests/fail-record-refutation.test.sh` case (d) must read `CLASSES` from `bin/outcome-classes.js`.
 
-Add `bin/improvement-ledger.js` with three subcommands:
+Add `bin/improvement-ledger.js`:
 - `init`: creates `.claude/improvement-ledger/ledger.json` as `{next_id:1, aliases:{}, problems:[]}`
 - `validate <file>`: exit 1 on a schema violation
-- `open-problem "<root cause>"`: an identical name merges into the existing entry and records the alias
+- `open-problem "<root cause>"`: an identical name merges and records the alias
 
-Schema: each attempt needs `predicted`, and any string field over 200 bytes is a violation. Ship both files via `BIN_HELPER_FILES`, and add `{{DOTDIR}}/improvement-ledger/` to `OPERATIONAL_GITIGNORE_PATTERNS`. Create `tests/improvement-ledger.test.sh` with cases `(il-1)`-`(il-4)` above its `failures > 0` exit, printing `OK   (il-n) ...` or `FAIL (il-n) ...`, and register it in `tests/validate.sh`. Add one `[Unreleased]` bullet naming `il-ledger`.
+Schema: each attempt needs `predicted`; any string field over 200 bytes is a violation. Ship both files via `BIN_HELPER_FILES`, and add `{{DOTDIR}}/improvement-ledger/` to `OPERATIONAL_GITIGNORE_PATTERNS`. Create `tests/improvement-ledger.test.sh` with cases `(il-1)`-`(il-4)` above its `failures > 0` exit, printing `OK   (il-n) ...` or `FAIL (il-n) ...`; register it in `tests/validate.sh`. One `[Unreleased]` bullet: `il-ledger`.
 
 ## Retrieval
 No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`.
@@ -17,13 +17,14 @@ No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `bin/outcome-classes.js`
 - `scripts/unit-outcomes.js`
 - `tests/unit-outcomes.test.js`
+- `tests/fail-record-refutation.test.sh`
 - `bin/improvement-ledger.js`
 - `bin/cli.js`
 - `.gitignore`
 - `tests/improvement-ledger.test.sh`
 - `tests/validate.sh`
 - `CHANGELOG.md`
-- `.claude/bin/improvement-ledger.js`, `.claude/bin/outcome-classes.js`, `.claude/persona-config.json` (fileHashes), only via `node bin/cli.js --update --force-render`
+- `.claude/bin/improvement-ledger.js`, `.claude/bin/outcome-classes.js`, `.claude/persona-config.json` (fileHashes), via `--update --force-render` only
 
 ## Do NOT touch
 - `hooks/`, `agents/`, `templates/`, `adapters/`, `docs/audits/`, `docs/plans/`
