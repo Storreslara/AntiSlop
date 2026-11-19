@@ -23,7 +23,7 @@ Goal clauses (each maps to a unit criterion; see the appendix CHK items):
 
 ## Decisions
 
-1. **Terms.** "Improvement ledger", not "universal memory". "Persona-system edit", not "harness edit": CONTEXT.md's **Harness** is Claude Code itself. A **problem** is a root-cause entry, and an **attempt** is one proposal under it, following the paper's App. D.3 shape: `{id, name, opened, aliases, attempts[]}`.
+1. **Terms.** "Improvement ledger", not "universal memory". "Persona-system edit", not "harness edit": CONTEXT.md's **Harness** is Claude Code itself. A **problem** is a root-cause entry, and an **attempt** is one proposal under it, shaped `{id, name, attempts[]}`; a ledger-level `aliases` map sends names to ids (amended 2026-11-19 for il-harden: dropping the paper's `opened` was smaller than adding it).
 2. **Ledger location.** The ledger lives per project in `.claude/improvement-ledger/`, which is gitignored and added to `OPERATIONAL_GITIGNORE_PATTERNS` in `bin/cli.js`. Files:
    - `ledger.json`: problems and attempts
    - `signals.jsonl`: one collector snapshot per run
@@ -58,7 +58,7 @@ Goal clauses (each maps to a unit criterion; see the appendix CHK items):
 8. **Optimizer form.** This is a persona, not a skill, because a skill runs with its invoker's tools and so cannot prove it never applies an edit. `agents/improvement-optimizer.md` has `model: sonnet`, `tools: Read, Grep, Glob`, no `memory:` field (memory auto-grants Write and Edit), and the slim protocol tier. It returns proposals as text. It is opt-in: `--yes` does not install it; `--personas=improvement-optimizer` or a yes at its prompt does (owner, 2026-11-19). `commands/improvement-review.md` runs `collect` and `digest`, spawns the persona, saves each returned patch, and calls `propose`. `bin/improvement-ledger.js` has no apply path: it uses `git apply` only with `--check`.
 9. **Advisory outcomes (separable, U4).** Under `reviewGating.mode: off` only, the reviewer runs `improvement-ledger.js advisory <task-id> PASS|FAIL --classes <csv> --tier <t>`. Class labels only. It writes only `advisory-outcomes.jsonl`. Under `enforce` it is a no-op (exit 0, nothing written). ADR-0038 gets a dated amendment saying `off` now writes this ledger line but still no marker, so the 2-FAIL cap, ratchet and `fail-count.sh` stay unaware of it.
 10. **Gates, export, trigger.**
-    - **Gates.** The gate table (gate, rationale, should_catch, log source) is a constant inside the script, so it ships with it. `caught` is a count of that gate's log lines, or `null` (unmeasured) when the gate writes no log. False positives are only those the owner records via `gate-fp <gate> <ref> --reason`.
+    - **Gates.** The gate table (gate, rationale, should_catch, log source) is a constant inside the script, so it ships with it. `caught` counts lines `<ts> denied|grant-denied hook=<gate>`, or is `null` (unmeasured) when no log line names the gate (il-harden). False positives are only those the owner records via `gate-fp <gate> <ref> --reason`.
     - **Export.** Export is opt-in via `.improvementLedger.export: true`. It goes to `$HOME/.claude/antislop-improvement-ledger/<project-id>.jsonl`, where `<project-id>` is the first 12 hex characters of sha256 of the absolute repo root, and it includes only the fields in D4.
     - **Trigger.** `session-start.sh` adds one context line once per plugin-version change (when the ledger dir exists and `.version-seen` differs from `pluginVersion`) and writes `.version-seen`. `bin/cli.js --update` is unchanged.
 
@@ -66,7 +66,7 @@ Assumptions: rejections and amendments are recorded (owner-confirmed). Escaped-d
 
 ## Units
 
-Order: U1 → U2 → U3 → U5 → U6 → U7 → U8 → U9 → U10. U4 needs only U1's code, but its contract's regression criterion expects cases `(il-1)`-`(il-10)`, so it lands at any point after U3, or is dropped, without affecting the others (corrected 2026-11-19 in the consistency pass). Every unit edits the same suite and `CHANGELOG.md`, so units run one at a time. Every new check lives in one registered suite, `tests/improvement-ledger.test.sh`. U1 registers it, and later units append cases *above* its `failures > 0` exit. Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, with no version bump (P3 is per release). `.claude/` copies change only through `node bin/cli.js --update --force-render`.
+Order: U1 → U2 → U3 → il-harden → U5 → U6 → U7 → U8 → U9 → U10. U4 needs only U1's code, but its contract's regression criterion expects cases `(il-1)`-`(il-10)`, so it lands at any point after il-harden, or is dropped, without affecting the others (corrected 2026-11-19 in the consistency pass). Every unit edits the same suite and `CHANGELOG.md`, so units run one at a time. Every new check lives in one registered suite, `tests/improvement-ledger.test.sh`. U1 registers it, and later units append cases *above* its `failures > 0` exit. Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, with no version bump (P3 is per release). `.claude/` copies change only through `node bin/cli.js --update --force-render`.
 
 Lane is the expected result of `bin/unit-size.sh <id> --contract <path>` run by the orchestrator. `full` follows from a sensitive path. Criteria that only run an existing suite (`tests/validate.sh`, `tests/unit-outcomes.test.js`, the session-start tests) are non-targeted regression gates and carry no mutation line. Every targeted criterion carries one, and each suite case `(il-n)` sits above the suite's `failures > 0` exit so it can fail. Commands that run `bin/cli.js` set `HOME=$(mktemp -d)` so the host's own config cannot satisfy them.
 
@@ -102,6 +102,10 @@ Acceptance:
 - AC1. `(il-8)`: `gates --json` lists one entry per distinct `hooks/scripts/*.sh` command registered in `hooks/hooks.json` (set equality, computed with `jq` in the test), each with non-empty `rationale` and `should_catch`. Mutation: blank one rationale and it FAILs.
 - AC2. `(il-9)`: a gate with no log source prints `caught: null`, never `0`. Mutation: default to 0 and it FAILs.
 - AC3. `(il-10)`: `gate-fp` without `--reason` exits 2 and writes nothing. Mutation: drop the check and it FAILs.
+
+### il-harden (lane small; owner-approved 2026-11-19)
+Affected files: `bin/improvement-ledger.js`, `tests/improvement-ledger.test.sh`, `CHANGELOG.md`. Fixes U1-U3 advisory findings: validation throws on null elements, `__proto__` aliases, no validate on load, cwd-relative ledger path, substring `caught` counts, `collect` without git history (`escaped_defects` null).
+Acceptance: cases `(ilh-1)`-`(ilh-6)` and `criteria/il-harden-real-logs.sh`, per the contract.
 
 ### U4 `il-advisory` (lane full: `agents/reviewer.md`; separable)
 Affected files:
@@ -191,6 +195,7 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 - [`contracts/il-ledger.md`](crsi-memory/contracts/il-ledger.md): written, lane full
 - [`contracts/il-collect.md`](crsi-memory/contracts/il-collect.md): written, lane small
 - [`contracts/il-gates.md`](crsi-memory/contracts/il-gates.md): written, lane small
+- [`contracts/il-harden.md`](crsi-memory/contracts/il-harden.md): written, lane small
 - [`contracts/il-advisory.md`](crsi-memory/contracts/il-advisory.md): written, lane full
 - [`contracts/il-export.md`](crsi-memory/contracts/il-export.md): written, lane small
 - [`contracts/il-propose.md`](crsi-memory/contracts/il-propose.md): written, lane small
@@ -201,7 +206,7 @@ Contracts live under `docs/plans/crsi-memory/`, where the orchestrator dispatche
 
 Criteria scripts: [`criteria/il-ledger-parity.sh`](crsi-memory/criteria/il-ledger-parity.sh) is written. Running it at HEAD prints `parity: 356 lines`, and a simulated `CLASSES` mutation makes `cmp` differ (both measured 2026-11-19). [`criteria/il-docs.sh`](crsi-memory/criteria/il-docs.sh) is written. At HEAD it prints `0` and exits 1; on a scratch fixture holding all six literals it prints `6`, and six single mutations (a renamed subcommand, an added one, `Bash` in `tools:`, a `memory:` line, a bare `git apply`, `never applies` moved out of Loop C) each print `5` (measured 2026-11-19).
 
-Recommended dispatch, strictly serial: U1 → U2 → U3 → U4 (optional) → U5 → U6 → U7 → U8 → U9 → U10.
+Recommended dispatch, strictly serial: U1 → U2 → U3 → il-harden → U4 (optional) → U5 → U6 → U7 → U8 → U9 → U10.
 
 ## Scribe update hint
 
