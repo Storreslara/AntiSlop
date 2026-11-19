@@ -2,16 +2,16 @@ Unit: il-advisory
 
 ## Objective
 Plan U4, D9. Add `advisory <task-id> PASS|FAIL --classes <csv> --tier <haiku|sonnet|opus|unknown> [--project <dir>]` to `bin/improvement-ledger.js`.
-- Mode: `<project>/.claude/persona-config.json`, ADR-0038 rule (only `off` counts).
+- Mode: `<project>/.claude/persona-config.json`; only `off` counts (ADR-0038).
 - `off`: append `{ts, unit, verdict, classes, tier}` to `.claude/improvement-ledger/advisory-outcomes.jsonl`. A class not in `bin/outcome-classes.js` `CLASSES`, or a bad tier, exits 2. Never touch `.claude/reviewed/`.
 - Otherwise: exit 0, write nothing, create no directory.
 
 `agents/reviewer.md`, review-gating-off bullet, gains one sentence: under `off`, after the verdict, run `node .claude/bin/improvement-ledger.js advisory <task-id> <verdict> --classes <csv> --tier <Implementer tier>` (labels only, never text). ADR-0038 gains `## Amendment (<date>): advisory outcome records`: `off` writes one `advisory-outcomes.jsonl` line, still no marker, so the 2-FAIL cap, ratchet and `fail-count.sh` never see it.
 
-Add cases `(il-11)`-`(il-12)` above the `failures > 0` exit; one `[Unreleased]` bullet naming `il-advisory`.
+Cases `(il-11)`-`(il-12)` above the `failures > 0` exit; `[Unreleased]` bullet: `il-advisory`. Avoid the `c41_pattern` phrases of `tests/harness-integrity-gate.test.sh`.
 
 ## Retrieval
-No tracker issue. Plan U4 in `docs/plans/2026-11-19-crsi-memory.md`.
+No tracker issue. Plan U4.
 
 ## Affected files
 - `bin/improvement-ledger.js`
@@ -19,7 +19,7 @@ No tracker issue. Plan U4 in `docs/plans/2026-11-19-crsi-memory.md`.
 - `docs/adr/0038-review-gating-runtime-switch.md`
 - `tests/improvement-ledger.test.sh`
 - `CHANGELOG.md`
-- `.claude/agents/reviewer.md`, `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), only via `node bin/cli.js --update --force-render`
+- `.claude/agents/reviewer.md`, `.claude/bin/improvement-ledger.js`, `.claude/persona-config.json` (fileHashes), via `--update --force-render` only
 
 ## Do NOT touch
 - `bin/fail-count.sh`, `hooks/`, `templates/`, `adapters/`, `bin/cli.js`, other `agents/`

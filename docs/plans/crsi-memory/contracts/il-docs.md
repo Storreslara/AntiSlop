@@ -12,7 +12,7 @@ Plan U10. Last unit; every other unit has landed.
 - In Loop A, add one note line holding both `~/seb_claude_setup` and `~/AntiSlop` (the repo was renamed). Leave the rest of Loop A as is.
 - `README.md` `## Docs`: one paragraph naming `/antislop:improvement-review` and `docs/self-improvement-loops.md`.
 
-One `[Unreleased]` bullet: `il-docs`.
+One `[Unreleased]` bullet: `il-docs`. Avoid the `c41_pattern` phrases of `tests/harness-integrity-gate.test.sh`.
 
 ## Retrieval
 No tracker issue. Plan U10 in `docs/plans/2026-11-19-crsi-memory.md`.
