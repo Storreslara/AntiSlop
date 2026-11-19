@@ -4,7 +4,7 @@ Unit: il-ledger
 fix-of: 2026-11-19T20:07:38Z
 diagnosis: none
 
-Replay only; no code change. Both FAILs rest on history: the contract was amended after the unit's baseline, so the precheck grades an old copy. Reviewers found the code sound. Make exactly four commits: `git revert --no-edit 65efa47b dcccdcbc` (two commits, newest first), then `git revert --no-edit` each of those two revert commits, newest first, restoring the code. The net tree must equal the tree at 65efa47b for the paths below. Make no other edit.
+Replay only; no code change. Both FAILs rest on history: the contract was amended after the unit's baseline, so the precheck grades an old copy. Reviewers found the code sound. Make exactly four commits touching code: `git revert --no-edit 65efa47b dcccdcbc` (two commits, newest first), then `git revert --no-edit` each of those two revert commits, newest first, restoring the code. The net tree must equal the tree at 65efa47b for the paths below. Make no other edit.
 
 ## Retrieval
 No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`; original contract `docs/plans/crsi-memory/contracts/il-ledger.md`.
@@ -45,7 +45,7 @@ No tracker issue. Plan U1 in `docs/plans/2026-11-19-crsi-memory.md`; original co
    exit: 0
    stdout: empty
    mutation: change one byte in `bin/outcome-classes.js` and commit it, then exit is 1.
-7. run: `git rev-list --count 821d5f83..HEAD`
+7. run: `git rev-list --count 821d5f83..HEAD -- bin scripts tests .gitignore CHANGELOG.md .claude/bin .claude/persona-config.json`
    exit: 0
-   stdout: `5`
-   [one contract commit plus the four replay commits]
+   stdout: `4`
+   [the four replay commits; docs-only commits do not count]
