@@ -413,7 +413,64 @@ function heldout(...args) {
   save(root, ledger);
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout };
+const share = (units, keep) => (units.length ? units.filter(keep).length / units.length : 0);
+
+function metricValue(metric, units) {
+  if (metric === 'fail_rate') return share(units, (u) => u.fail_blocks > 0);
+  if (metric === 'cap_hit_rate') return share(units, (u) => u.fail_blocks >= 2);
+  if (metric === 'escaped_rate') return share(units, (u) => u.escaped > 0);
+  if (metric === 'refuted_rate') {
+    const sum = (k) => units.reduce((n, u) => n + ((u.refutation && u.refutation[k]) || 0), 0);
+    const all = sum('confirmed') + sum('refuted') + sum('uncertain');
+    return all ? sum('refuted') / all : 0;
+  }
+  return share(units, (u) => (u.fail_classes || []).includes(metric.slice('class:'.length)));
+}
+
+// Reverse-applies the saved patch as a check only; true means the change is already in the tree.
+function patchApplied(root, id) {
+  try { execFileSync('git', ['apply', '--check', '-R', path.join(root, PROPOSALS, `${id}.patch`)], { cwd: root, stdio: 'ignore' }); return true; } catch (e) { return false; }
+}
+
+function scoreAttempt(a, units) {
+  const parts = parsePredict(a.predicted).split(':');
+  const window = Number(parts.pop());
+  const dir = parts.pop();
+  const metric = parts.join(':');
+  const at = Date.parse(a.applied_ts);
+  const before = units.filter((u) => Date.parse(u.first_ts) < at).slice(-window);
+  const after = units.filter((u) => Date.parse(u.first_ts) >= at).slice(0, window);
+  const base = metricValue(metric, before);
+  const now = metricValue(metric, after);
+  let verdict = 'inconclusive';
+  if (after.length >= window) {
+    if (now === base || Math.abs(now - base) < 0.10 * base) verdict = 'no_change';
+    else verdict = (now < base) === (dir === 'down') ? 'worked' : 'worse';
+    const escapedUp = metricValue('escaped_rate', after) > metricValue('escaped_rate', before);
+    if (a.heldout_required && (escapedUp || a.heldout_replay === 'fail')) verdict = 'worse';
+  }
+  return { baseline: base, after: now, n_after: after.length, verdict, ts: new Date().toISOString() };
+}
+
+function rescore(...args) {
+  const { root } = parseArgs(args);
+  const src = path.join(root, '.claude', 'improvement-ledger', 'signals.jsonl');
+  let last;
+  try { last = fs.readFileSync(src, 'utf8').split('\n').filter((l) => l.trim()).pop(); } catch (e) { last = undefined; }
+  if (!last) { process.stdout.write('rescore: no signals\n'); return; }
+  const units = (JSON.parse(last).units || []).filter((u) => !Number.isNaN(Date.parse(u.first_ts)))
+    .sort((a, b) => Date.parse(a.first_ts) - Date.parse(b.first_ts));
+  const ledger = loadLedger(root);
+  ledger.problems.forEach((p) => (p.attempts || []).forEach((a) => {
+    if (a.status === 'approved' && patchApplied(root, a.id)) { a.status = 'applied'; a.applied_ts = new Date().toISOString(); }
+    if (a.status !== 'applied') return;
+    a.observed = scoreAttempt(a, units);
+    process.stdout.write(`${a.id} ${a.observed.verdict}\n`);
+  }));
+  save(root, ledger);
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout, rescore };
 const [cmd, ...rest] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail | rescore [--project <dir>]');
 COMMANDS[cmd](...rest);
