@@ -1,15 +1,18 @@
 Unit: sp-record
 
 ## Objective
-Plan U0b in `docs/plans/2026-11-19-swarm-parallel.md` (no tracker issue). Write `docs/plans/swarm-parallel/spike-result.md` from the sp-probe report and probe output pasted here. Copy; never re-run or guess. It holds, in order:
+Plan U0b in `docs/plans/2026-11-19-swarm-parallel.md`. After sp-probe reports, write `docs/plans/swarm-parallel/spike-result.md` from its report and probe output pasted here. Copy; never re-run or guess. It holds, in order:
 1. One `key: value` line per plan U0b field, in the plan's order, with `baseline_rereader` (`none`, or the one hook that must re-read its baseline) before `verdict`. `head_in_agent` is the probe's `== head ==`; `baseline_head` is the `head=` of its dispatch-baseline.log line.
 2. The rule, one line: `proceed iff flag_location is main, scope_gate_log is not none, and baseline_is_worktree_base is yes or baseline_rereader is not none.`
-3. `## Raw probe output`: the pasted output, one fenced block.
+3. `## Raw probe output`: pasted output, one fenced block.
 
-Add one `[Unreleased]` bullet naming `sp-record`, without the four `c41_pattern` phrases.
+One `[Unreleased]` bullet naming `sp-record`, no `c41_pattern` phrase.
+
+## Depends on
+- sp-probe
 
 ## Tests that must stay green
-No test reads `spike-result` (`git grep -l spike-result -- tests` is empty). `tests/harness-integrity-gate.test.sh` pins `CHANGELOG.md` (c41).
+No test reads `spike-result` (`git grep -l spike-result -- tests`: empty). `tests/harness-integrity-gate.test.sh` pins `CHANGELOG.md` (c41).
 
 ## Affected files
 - `docs/plans/swarm-parallel/spike-result.md`

@@ -207,9 +207,11 @@ contract); `bash tests/harness-integrity-gate.test.sh` and `bash tests/escalatio
 
 Contracts (linked as written; measured lane from `unit-size.sh --contract` under a scratch `CLAUDE_PROJECT_DIR`):
 - [sp-probe](swarm-parallel/contracts/sp-probe.md): measured small (files=1); dispatched with `--at-least medium` so its stop writes the flag it measures.
-- [sp-record](swarm-parallel/contracts/sp-record.md): small (files=1).
+- [sp-record](swarm-parallel/contracts/sp-record.md): small (files=1); after sp-probe.
 - [sp-flags](swarm-parallel/contracts/sp-flags.md): full (files=9, sensitive).
 - [sp-route](swarm-parallel/contracts/sp-route.md): full (files=9, sensitive); after sp-flags.
 - [sp-stamp](swarm-parallel/contracts/sp-stamp.md): full (files=7, sensitive); after sp-flags.
 - [sp-proof](swarm-parallel/contracts/sp-proof.md): full (files=5, sensitive); after sp-stamp.
+- [sp-specwaves](swarm-parallel/contracts/sp-specwaves.md): full (files=2, sensitive: `agents/`; plan expected medium); after sp-proof.
+- Not yet written (Decision 6): sp-wave and sp-join after U0b's verdict; sp-docs after sp-join passes; S0 after crsi-memory lands.
 Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-wave, sp-join, sp-docs.
