@@ -279,7 +279,141 @@ function exportSignals(...args) {
   fs.writeFileSync(path.join(dir, `${id}.jsonl`), lines.map((l) => `${l}\n`).join(''));
 }
 
-const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals };
+const PROPOSALS = path.join('.claude', 'improvement-ledger', 'proposals');
+const TIGHTEN_ONLY = ['bin/review-precheck.sh', 'hooks/scripts/reviewer-tier.sh', 'bin/unit-size.sh', 'bin/ladder-tier.sh', 'bin/contract-guard.js', 'templates/persona-config.schema.json'];
+const OPEN = [/^agents\/[^/]+\.md$/, /^templates\/persona-protocol[^/]*\.md$/, /^templates\/protocol-digest\.md$/, /^skills\//, /^commands\/[^/]+\.md$/];
+const HELDOUT = ['agents/reviewer.md', 'bin/review-precheck.sh', 'hooks/scripts/reviewer-tier.sh', 'bin/unit-size.sh'];
+const METRICS = ['fail_rate', 'cap_hit_rate', 'refuted_rate', 'escaped_rate'];
+const usage = (m) => { process.stderr.write(`improvement-ledger.js: ${m}\n`); process.exit(2); };
+
+// Splits flags out of args: valued flags take the next arg, bool flags stand alone.
+function flags(rest, valued, bools) {
+  const opt = {}; const pos = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    if (valued.includes(rest[i])) { if (rest[i + 1] === undefined) usage(`${rest[i]} needs a value`); opt[rest[i]] = rest[i + 1]; i += 1; }
+    else if (bools.includes(rest[i])) opt[rest[i]] = true;
+    else if (rest[i].startsWith('--')) usage(`unknown flag ${rest[i]}`);
+    else pos.push(rest[i]);
+  }
+  return { opt, pos };
+}
+
+function parsePredict(s) {
+  const [metric, dir, win, ...extra] = (s || '').split(':');
+  const named = metric === 'class' ? `class:${dir}` : metric;
+  const validMetric = METRICS.includes(metric) || (metric === 'class' && CLASSES.some(([n]) => n === dir));
+  const [d, w] = metric === 'class' ? [win, extra[0]] : [dir, win];
+  const window = w === undefined ? 10 : Number(w);
+  const tooLong = metric === 'class' ? extra.length > 1 : extra.length > 0;
+  if (!validMetric || !['up', 'down'].includes(d) || !Number.isInteger(window) || window < 1 || tooLong) usage('--predict needs <metric>:<up|down>[:<window>]');
+  return `${named}:${d}:${window}`;
+}
+
+function patchTargets(patch) {
+  const out = new Set();
+  const add = (p) => { if (p && p !== '/dev/null') out.add(path.posix.normalize(p.replace(/\t.*$/, ''))); };
+  fs.readFileSync(patch, 'utf8').split('\n').forEach((l) => {
+    let m = /^(?:---|\+\+\+) (?:a|b)\/(.+)$/.exec(l) || /^(?:rename|copy) (?:from|to) (.+)$/.exec(l);
+    if (m) add(m[1]);
+    m = /^diff --git a\/(.+) b\/(.+)$/.exec(l);
+    if (m) { add(m[1]); add(m[2]); }
+  });
+  return [...out];
+}
+
+function classOf(p) {
+  if (TIGHTEN_ONLY.includes(p)) return 'tighten-only';
+  return OPEN.some((re) => re.test(p)) ? 'open' : 'closed';
+}
+
+function openSurfaces(root) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'persona-config.json'), 'utf8')).improvementLedger.openSurfaces; return Array.isArray(s) ? s : []; } catch (e) { return []; }
+}
+
+// Checks the patch applies (never applies it) and classifies every target; exits 2 on any refusal.
+function classifyPatch(root, patch, direction, projectSpecific) {
+  if (!patch || !fs.existsSync(patch)) usage('--patch needs an existing file');
+  if (direction !== undefined && !['tighten', 'loosen'].includes(direction)) usage('--direction must be tighten or loosen');
+  const targets = patchTargets(patch);
+  if (!targets.length) usage('patch names no target');
+  try { execFileSync('git', ['apply', '--check', path.resolve(patch)], { cwd: root, stdio: 'ignore' }); } catch (e) { usage('patch does not pass git apply --check'); }
+  const open = openSurfaces(root);
+  const canon = targets.map((t) => {
+    if (!t.startsWith('.claude/')) return t;
+    if (!projectSpecific) usage(`${t} is a project copy: needs --project-specific`);
+    return t.slice('.claude/'.length);
+  });
+  const classes = canon.map((p) => {
+    const c = classOf(p);
+    if (c === 'closed') usage(`${p} is a closed surface`);
+    if (c === 'tighten-only' && !direction) usage(`${p} is tighten-only: needs --direction`);
+    if (c === 'tighten-only' && direction === 'loosen' && !open.includes(p)) usage(`${p} is not in improvementLedger.openSurfaces`);
+    return c;
+  });
+  const divergent = targets.filter((t) => t.startsWith('.claude/'));
+  return {
+    targets, surface: classes.includes('tighten-only') ? 'tighten-only' : 'open', direction: direction || null,
+    heldout_required: canon.some((p) => HELDOUT.includes(p) || p.startsWith('hooks/') || /^templates\/persona-protocol[^/]*\.md$/.test(p)),
+    intended_divergence: divergent.length ? divergent.join(',') : null,
+  };
+}
+
+const savePatch = (root, id, patch) => {
+  fs.mkdirSync(path.join(root, PROPOSALS), { recursive: true });
+  fs.copyFileSync(patch, path.join(root, PROPOSALS, `${id}.patch`));
+};
+
+function propose(...args) {
+  const { root, rest } = parseArgs(args);
+  const { opt, pos: [problemId, ...extra] } = flags(rest, ['--patch', '--predict', '--direction'], ['--project-specific']);
+  if (!problemId || extra.length) usage('usage: propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] [--direction tighten|loosen] [--project-specific]');
+  const predicted = parsePredict(opt['--predict']);
+  const ledger = loadLedger(root);
+  const problem = ledger.problems.find((p) => String(p.id) === problemId);
+  if (!problem) usage(`unknown problem ${problemId}`);
+  const cls = classifyPatch(root, opt['--patch'], opt['--direction'], opt['--project-specific'] === true);
+  const id = `${problem.id}-${(problem.attempts || []).length + 1}`;
+  problem.attempts = (problem.attempts || []).concat({ id, ts: new Date().toISOString(), ...cls, predicted, status: 'proposed' });
+  savePatch(root, id, opt['--patch']);
+  save(root, ledger);
+  process.stdout.write(`${id}\n`);
+}
+
+function findAttempt(ledger, id) {
+  for (const p of ledger.problems) { const a = (p.attempts || []).find((x) => x && x.id === id); if (a) return a; }
+  return usage(`unknown attempt ${id}`);
+}
+
+function decide(...args) {
+  const { root, rest } = parseArgs(args);
+  const { opt, pos: [id, verdict, ...extra] } = flags(rest, ['--reason', '--patch'], []);
+  const status = { approve: 'approved', reject: 'rejected', amend: 'amended' }[verdict];
+  if (!id || !status || extra.length) usage('usage: decide <attempt-id> approve|reject|amend [--reason "<text>"] [--patch <f>]');
+  const reason = opt['--reason'];
+  if (verdict !== 'approve' && !reason) usage(`${verdict} needs --reason`);
+  if (reason !== undefined && Buffer.byteLength(reason) > MAX_BYTES) usage(`reason over ${MAX_BYTES} bytes`);
+  if (verdict === 'amend' && !opt['--patch']) usage('amend needs --patch');
+  const ledger = loadLedger(root);
+  const attempt = findAttempt(ledger, id);
+  if (verdict === 'amend') {
+    Object.assign(attempt, classifyPatch(root, opt['--patch'], attempt.direction || undefined, attempt.intended_divergence !== null && attempt.intended_divergence !== undefined));
+    savePatch(root, id, opt['--patch']);
+  }
+  attempt.status = status;
+  if (reason !== undefined) attempt.reason = reason;
+  save(root, ledger);
+}
+
+function heldout(...args) {
+  const { root, rest } = parseArgs(args);
+  const { opt, pos: [id, ...extra] } = flags(rest, ['--replay'], []);
+  if (!id || extra.length || !['pass', 'fail'].includes(opt['--replay'])) usage('usage: heldout <attempt-id> --replay pass|fail');
+  const ledger = loadLedger(root);
+  findAttempt(ledger, id).heldout_replay = opt['--replay'];
+  save(root, ledger);
+}
+
+const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout };
 const [cmd, ...rest] = process.argv.slice(2);
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>]');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail');
 COMMANDS[cmd](...rest);
