@@ -322,5 +322,49 @@ if [ "$r1" = 0 ] && [ -z "$(git -C "${PR:?}" status --porcelain -- . ':!.claude/
   ok "(il-21) no subcommand changes the tracked tree"
 else bad "(il-21) no subcommand changes the tracked tree"; fi
 
+RR="$(mktemp -d "$T/rr.XXXX")"
+RL="${RR:?}/.claude/improvement-ledger"
+git -C "${RR:?}" init -q
+echo base > "${RR:?}/a.txt"; echo base > "${RR:?}/b.txt"
+git -C "${RR:?}" add -A; git -C "${RR:?}" -c user.name=t -c user.email=t@t commit -q -m base
+mkdir -p "$RL/proposals"
+echo changed >> "${RR:?}/a.txt"; git -C "${RR:?}" diff -- a.txt > "$RL/proposals/1-1.patch"
+echo changed >> "${RR:?}/b.txt"; git -C "${RR:?}" diff -- b.txt > "$RL/proposals/1-2.patch"; git -C "${RR:?}" checkout -q -- b.txt
+rr() { (cd "${RR:?}" && node "$IL" rescore "$@" 2>&1); }
+# mksig <baseline fails> <after fails> <n after> <baseline escapes> <after escapes>
+mksig() {
+  jq -nc --argjson bf "$1" --argjson af "$2" --argjson n "$3" --argjson be "$4" --argjson ae "$5" '
+    def p: tostring | if length < 2 then "0" + . else . end;
+    def u($id; $ts; $f; $e): {id: $id, first_ts: $ts, fail_blocks: (if $f then 1 else 0 end), fail_classes: [], refutation: {confirmed: 0, refuted: 0, uncertain: 0}, escaped: (if $e then 1 else 0 end)};
+    {ts: "2026-04-01T00:00:00Z", units: ([range(0; 20) | u("b\(.)"; "2026-01-01T00:00:\(. | p)Z"; . < $bf; . < $be)] + [range(0; $n) | u("a\(.)"; "2026-03-01T00:00:\(. | p)Z"; . < $af; . < $ae)])}' > "$RL/signals.jsonl"
+}
+# mkled <status> <heldout_required> [heldout_replay]
+mkled() {
+  jq -nc --arg s "$1" --argjson h "$2" --arg r "${3:-}" '{next_id: 2, aliases: {}, problems: [{id: 1, name: "p", attempts: [{id: "1-1", status: $s, applied_ts: "2026-02-01T00:00:00Z", predicted: "fail_rate:down:20", heldout_required: $h} + (if $r == "" then {} else {heldout_replay: $r} end), {id: "1-2", status: "approved", predicted: "fail_rate:down:20", heldout_required: false}]}]}' > "$RL/ledger.json"
+}
+verdict() { jq -r '.problems[0].attempts[0].observed.verdict' "$RL/ledger.json"; }
+
+mksig 12 8 20 0 0; mkled approved false
+sha="$(git -C "${RR:?}" hash-object "${RR:?}/a.txt" "${RR:?}/b.txt" | tr '\n' ' ')"
+rr >/dev/null
+if [ "$(jq -r '.problems[0].attempts[0].status' "$RL/ledger.json")" = applied ] && [ "$(jq -r '.problems[0].attempts[0].applied_ts | type' "$RL/ledger.json")" = string ] \
+  && [ "$(jq -r '.problems[0].attempts[1].status' "$RL/ledger.json")" = approved ] \
+  && [ "$(git -C "${RR:?}" hash-object "${RR:?}/a.txt" "${RR:?}/b.txt" | tr '\n' ' ')" = "$sha" ]; then
+  ok "(il-22) rescore marks a reverse-applying patch applied and leaves the target alone"
+else bad "(il-22) rescore marks a reverse-applying patch applied and leaves the target alone"; fi
+
+res=""
+for c in "8 20 worked" "11 20 no_change" "16 20 worse" "8 3 inconclusive"; do
+  set -- $c; mksig 12 "$1" "$2" 0 0; mkled applied false; rr >/dev/null; res="$res $(verdict)"
+done
+if [ "$res" = " worked no_change worse inconclusive" ]; then ok "(il-23) rescore verdicts follow the 10% band and the window"
+else bad "(il-23) rescore verdicts follow the 10% band and the window (got:$res)"; fi
+
+mksig 12 8 20 0 2; mkled applied true; rr >/dev/null; v1="$(verdict)"
+mksig 12 8 20 0 0; mkled applied true fail; rr >/dev/null; v2="$(verdict)"
+mksig 12 8 20 0 0; mkled applied true pass; rr >/dev/null; v3="$(verdict)"
+if [ "$v1" = worse ] && [ "$v2" = worse ] && [ "$v3" = worked ]; then ok "(il-24) rescore holds a held-out attempt to escaped_rate and the replay"
+else bad "(il-24) rescore holds a held-out attempt to escaped_rate and the replay (got: $v1 $v2 $v3)"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0
