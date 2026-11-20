@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-13), each in a throwaway repo; (wj-10) any .claude/agent-memory change stops the join; (wj-12) diff.noprefix and (wj-13) status.showUntrackedFiles=no cannot defeat the checks.
+# wave-join.sh (sp-join): (wj-1) to (wj-17), each in a throwaway repo; (wj-10) any .claude/agent-memory change stops the join; (wj-12) diff.noprefix and (wj-13) status.showUntrackedFiles=no cannot defeat the checks; (wj-14) to (wj-16) regen staging, (wj-17) a same-named tag cannot shadow a branch.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -65,8 +65,8 @@ want "(wj-5) protected gate" 1 'join: protected u2 hooks/scripts/harness-integri
 [ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-5) nothing merged" || bad "(wj-5) merged"
 
 newrepo; mkdir -p bin
-printf '#!/usr/bin/env node\nrequire("fs").writeFileSync(".claude/derived", "regen\\n");\n' > bin/cli.js
-mkdir -p .claude/agent-memory; echo u > .claude/agent-memory/u.md
+printf '#!/usr/bin/env node\nconst f = require("fs"); f.writeFileSync(".claude/derived", "regen\\n"); f.mkdirSync(".claude/bin"); f.writeFileSync(".claude/bin/new", "n\\n");\n' > bin/cli.js
+mkdir -p .claude/agent-memory; echo u > .claude/agent-memory/u.md; echo old > .claude/derived
 git add -A && git commit -qm stub && base="$(git rev-parse HEAD)"
 branch b1 a.txt=one .claude/x.md=b1; branch b2 b.txt=two .claude/x.md=b2
 run "$base" c/u1.md:b1 c/u2.md:b2
@@ -74,6 +74,7 @@ want "(wj-6) done" 0 'join: done units=u1,u2'
 [ "$(cat .claude/agent-memory/u.md)" = u ] && [ -z "$(git log --format=%H "$base..HEAD" -- .claude/agent-memory)" ] && ok "(wj-6) memory kept, not committed" || bad "(wj-6) memory: $(git log --stat "$base..HEAD")"
 has "(wj-6) regenerated" '^join: regenerated [0-9a-f]{7,}$'
 [ "$(cat .claude/x.md)" = base ] && [ "$(cat .claude/derived)" = regen ] && ok "(wj-6) .claude edits dropped, copies regenerated" || bad "(wj-6) .claude state"
+[ "$(git show --format= --name-only HEAD | paste -sd,)" = ".claude/bin/new,.claude/derived" ] && [ -z "$(git status --porcelain -uall)" ] && ok "(wj-6) regen committed" || bad "(wj-6) regen commit: $(git show --stat HEAD)"
 
 newrepo
 run
@@ -138,6 +139,46 @@ newrepo; branch b1 a.txt=one; git config status.showUntrackedFiles no; echo k > 
 run "$base" c/u1.md:b1
 want "(wj-13) untracked hidden by config" 2 'join: unmeasurable dirty tree'
 [ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-13) nothing committed" || bad "(wj-13) committed: $(git log --stat "$base..HEAD")"
+
+stub() { mkdir -p bin; printf '%s\n' "$1" > bin/cli.js; printf -- '- `bin/cli.js`\n- `.gitignore`\n' >> c/u1.md; git add -A && git commit -qm stub && base="$(git rev-parse HEAD)"; }
+regens() { git log --format=%s "$base..HEAD" | grep -c 'regenerate derived'; }
+
+newrepo; echo .env > .gitignore; stub 'require("fs").writeFileSync(".claude/x.md", "regen\n")'
+branch b1 .gitignore=; echo secret > .env
+run "$base" c/u1.md:b1
+want "(wj-14) un-ignored .env" 0 'join: done units=u1'
+[ -z "$(git log --all --format= --name-only | grep -x .env)" ] && [ "$(cat .env)" = secret ] && ok "(wj-14) .env kept, in no commit" || bad "(wj-14) .env: $(git log --stat "$base..HEAD")"
+
+newrepo; echo .claude/local.json > .gitignore; stub 'require("child_process").execSync("git add -f .claude/local.json")'; echo k > .claude/local.json
+branch b1 a.txt=one
+run "$base" c/u1.md:b1
+want "(wj-14) force-added ignored file" 1 'join: scope regen .claude/local.json'
+[ "$(cat .claude/local.json)" = k ] && [ -z "$(git log --all --format= --name-only | grep -x .claude/local.json)" ] && [ -z "$(git status --porcelain -uall)" ] && ok "(wj-14) ignored file kept, in no commit" || bad "(wj-14) local.json: $(git status --porcelain -uall)"
+
+newrepo; stub 'require("fs").writeFileSync(".claude/x.md", "regen\n")'
+branch b1 'bin/cli.js=const f = require("fs"); f.writeFileSync("hooks/hooks.json", "x\n"); f.writeFileSync("stray .txt", "s\n"); f.writeFileSync(".claude/x.md", "r\n")'
+run "$base" c/u1.md:b1
+want "(wj-15) protected regen" 1 'join: protected regen hooks/hooks.json'
+want "(wj-15) scope regen" 1 'join: scope regen stray .txt'
+[ "$(cat hooks/hooks.json .claude/x.md | paste -sd,)" = base,base ] && [ ! -e "stray .txt" ] && [ -z "$(git status --porcelain -uall)" ] && [ "$(regens)" = 0 ] && ok "(wj-15) regen undone, no regen commit" || bad "(wj-15) state: $(git status --porcelain -uall) $(regens)"
+newrepo; mkdir -p .claude/bin; echo t > .claude/bin/t; stub 'const f = require("fs"); f.unlinkSync(".claude/bin/t"); f.symlinkSync("../../hooks/hooks.json", ".claude/bin/l\"q"); f.chmodSync(".claude/x.md", 0o755)'
+branch b1 a.txt=one
+run "$base" c/u1.md:b1
+want "(wj-15) deleted tracked" 1 'join: scope regen .claude/bin/t'
+want "(wj-15) new symlink" 1 'join: scope regen .claude/bin/l"q'
+[ "$(cat .claude/bin/t)" = t ] && [ ! -L '.claude/bin/l"q' ] && [ -z "$(git status --porcelain -uall)" ] && [ "$(regens)" = 0 ] && ok "(wj-15) delete and symlink undone" || bad "(wj-15) state: $(git status --porcelain -uall)"
+
+newrepo; stub 'require("fs").writeFileSync(".claude/x.md", "half\n"); process.exit(1)'
+branch b1 a.txt=one
+run "$base" c/u1.md:b1
+want "(wj-16) regen failed" 2 'join: unmeasurable regen failed'
+[ "$(cat .claude/x.md)" = base ] && [ "$(regens)" = 0 ] && ok "(wj-16) regen undone" || bad "(wj-16) state"
+
+newrepo; branch b1 a.txt=one
+git checkout -q -b tmp "$base"; echo out > other.txt; git commit -qam tag; git tag b1; git checkout -q main; git branch -qD tmp
+run "$base" c/u1.md:b1
+want "(wj-17) tag shadow" 0 'join: done units=u1'
+[ "$(cat a.txt other.txt | paste -sd,)" = one,base ] && ok "(wj-17) branch merged, not tag" || bad "(wj-17) content"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0
