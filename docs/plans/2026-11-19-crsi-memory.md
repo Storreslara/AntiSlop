@@ -1,6 +1,6 @@
 # crsi-memory: improvement ledger and proposal-only optimizer
 
-Date: 2026-11-19. Status: draft for owner approval. Appendix (scorecard, Clarifications, constitution check, Self-check, PRD mapping): `appendix.md`.
+Date: 2026-11-19. Status: approved 2026-11-19; all units landed. Appendix (scorecard, Clarifications, constitution check, Self-check, PRD mapping): `appendix.md`.
 Inputs: `open-questions.md` (owner answers 2026-11-19), `paper-notes.md`, `optimizer-edit-catalog.md`.
 Canonical location: this file. Supporting notes, the appendix, contracts and criteria scripts live under `docs/plans/crsi-memory/`.
 
@@ -36,7 +36,7 @@ Goal clauses (each maps to a unit criterion; see the appendix CHK items):
 4. **Signals are counts and rates only.** A snapshot holds `ts`, `plugin_version`, `gating_mode`, per-unit rows (id, first-marker ts, fail_blocks, fail_classes, tier, refutation counts, `escaped`; advisory-only units too, via il-collectadv) and totals. An **escaped defect** is a commit whose subject matches `^fix\(<id>\)` and whose committer date is later than that unit's PASS timestamp. The overturned count is the number of `*.fail.overturned` files. No defect or prompt text is ever stored.
 5. **Outcome verdict.** The rule follows Loop A. A prediction (`metric`, `direction` up or down, `window` in units, default 10) is recorded at `propose` time. The baseline is the metric over the last `window` units before the edit was detected as applied. The observed value is the metric over the first `window` units after it. Verdicts:
    - fewer units than `window`: `inconclusive`
-   - |Δ| under 10%: `no_change`
+   - |Δ| under 10% of the baseline (relative): `no_change`
    - moved in the predicted direction: `worked`
    - otherwise: `worse`
    Metrics are `fail_rate`, `cap_hit_rate`, `class:<name>`, `refuted_rate` and `escaped_rate`.
@@ -56,7 +56,7 @@ Goal clauses (each maps to a unit criterion; see the appendix CHK items):
    A `.claude/<p>` target is refused unless `--project-specific` is given; it is then classed as `<p>` and recorded as an intended divergence (G5).
    A `tighten-only` proposal must declare `direction: tighten`. `loosen` is refused unless `.improvementLedger.openSurfaces` in persona-config names that surface; when the key is absent, nothing is open. A `closed` target is refused. Direction is *declared* by the optimizer and shown to the owner. It is not proven.
 8. **Optimizer form.** This is a persona, not a skill, because a skill runs with its invoker's tools and so cannot prove it never applies an edit. `agents/improvement-optimizer.md` has `model: sonnet`, `tools: Read, Grep, Glob`, no `memory:` field (memory auto-grants Write and Edit), and the slim protocol tier. It returns proposals as text. It is opt-in: `--yes` does not install it; `--personas=improvement-optimizer` or a yes at its prompt does (owner, 2026-11-19). `commands/improvement-review.md` runs `collect` and `digest`, spawns the persona, saves each returned patch, and calls `propose`. `bin/improvement-ledger.js` has no apply path: it uses `git apply` only with `--check`.
-9. **Advisory outcomes (separable, U4).** Under `reviewGating.mode: off` only, the reviewer runs `improvement-ledger.js advisory <task-id> PASS|FAIL --classes <csv> --tier <t>`. Class labels only. It writes only `advisory-outcomes.jsonl`. Under `enforce` it is a no-op (exit 0, nothing written). ADR-0038 gets a dated amendment saying `off` now writes this ledger line but still no marker, so the 2-FAIL cap, ratchet and `fail-count.sh` stay unaware of it.
+9. **Advisory outcomes (separable, U4).** Under `reviewGating.mode: off` only, the reviewer runs `improvement-ledger.js advisory <task-id> PASS|FAIL [--classes <csv>] --tier <t>`; a PASS omits --classes. Class labels only. It writes only `advisory-outcomes.jsonl`. Under `enforce` it is a no-op (exit 0, nothing written). ADR-0038 gets a dated amendment saying `off` now writes this ledger line but still no marker, so the 2-FAIL cap, ratchet and `fail-count.sh` stay unaware of it.
 10. **Gates, export, trigger.**
     - **Gates.** The gate table (gate, rationale, should_catch, log source) is a constant inside the script, so it ships with it. `caught` counts lines `<ts> denied|grant-denied hook=<gate>`, or is `null` (unmeasured) when no log line names the gate (il-harden). False positives are only those the owner records via `gate-fp <gate> <ref> --reason`.
     - **Export.** Export is opt-in via `.improvementLedger.export: true`. It goes to `$HOME/.claude/antislop-improvement-ledger/<project-id>.jsonl`, where `<project-id>` is the first 12 hex characters of sha256 of the absolute repo root, and it includes only the fields in D4.

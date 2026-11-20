@@ -111,3 +111,7 @@ Still armed under `off`, complete as checked on 2026-11-19:
 - `writer-scope-gate.sh` (SubagentStop for the writing personas; Claude only)
 
 Non-blocking under both modes: `lint-on-edit.sh`, `microworld-rerun.sh` and `graph-update.sh` (PostToolUse, never exit 2), and `session-start.sh` (one context line, with its mode check at line 58).
+
+## Amendment (2026-11-20): config drift is reported, not blocked
+
+The 2026-11-19 amendment lists config-drift detection in `bin/harness-integrity.sh` among the still-armed gates. Checked on 2026-11-20: that script is a read-only reporter that always exits 0 (`bin/harness-integrity.sh:116`, `:163`, `:218`), and its only hook caller, `session-start.sh` (Job 7), adds a context line and never blocks. Under either mode a drift of `reviewGating.mode` is reported, not blocked. The list above stays as written; read that bullet with this correction.
