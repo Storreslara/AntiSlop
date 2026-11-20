@@ -1651,6 +1651,15 @@ else
 fi
 
 echo
+echo "== tests/wave-join.test.sh: the join step merges checked branches and nothing else =="
+if bash tests/wave-join.test.sh; then
+  echo "OK   tests/wave-join.test.sh"
+else
+  echo "FAIL tests/wave-join.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/plan-size-cap.test.sh: size caps on spec-master plans and contracts =="
 if bash tests/plan-size-cap.test.sh; then
   echo "OK   tests/plan-size-cap.test.sh"
