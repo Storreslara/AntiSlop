@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-11), each in a throwaway repo; (wj-10) any .claude/agent-memory change stops the join.
+# wave-join.sh (sp-join): (wj-1) to (wj-13), each in a throwaway repo; (wj-10) any .claude/agent-memory change stops the join; (wj-12) diff.noprefix and (wj-13) status.showUntrackedFiles=no cannot defeat the checks.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -127,6 +127,17 @@ printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-co
 run "$base" c/u1.md:b1
 want "(wj-11) commit failed" 2 'join: unmeasurable commit failed u1'
 grep -q 'join: done' <<<"$out" && bad "(wj-11) done printed" || ok "(wj-11) no done"
+
+newrepo; git config diff.noprefix true; mkdir -p x/hooks; echo base > x/hooks/hooks.json
+printf -- '- `x/hooks/hooks.json`\n' >> c/u1.md; git add -A && git commit -qm x && base="$(git rev-parse HEAD)"
+branch b1 x/hooks/hooks.json=edited
+run "$base" c/u1.md:b1
+[ "$(cat hooks/hooks.json)" = base ] && [ "$(cat x/hooks/hooks.json)" = edited ] && ok "(wj-12) diff.noprefix: hooks/hooks.json unchanged" || bad "(wj-12) rc=$rc out=$out hooks=$(cat hooks/hooks.json)"
+
+newrepo; branch b1 a.txt=one; git config status.showUntrackedFiles no; echo k > .env
+run "$base" c/u1.md:b1
+want "(wj-13) untracked hidden by config" 2 'join: unmeasurable dirty tree'
+[ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-13) nothing committed" || bad "(wj-13) committed: $(git log --stat "$base..HEAD")"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0

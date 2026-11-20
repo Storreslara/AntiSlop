@@ -12,7 +12,7 @@ lib="$dir/../hooks/scripts/lib/unit-scope.sh"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || unmeasurable "not a git repo"
 cd "$top" || unmeasurable "no top"
 git rev-parse -q --verify "$baseline^{commit}" >/dev/null || unmeasurable "bad baseline $baseline"
-[ -z "$(git status --porcelain)" ] || unmeasurable "dirty tree"
+[ -z "$(git status --porcelain --untracked-files=all)" ] || unmeasurable "dirty tree"
 ids=(); brs=(); i=0
 for a in "$@"; do
   c="${a%%:*}"; b="${a#*:}"; [ "$c" != "$a" ] && [ -n "$b" ] || unmeasurable "bad argument $a"
@@ -30,16 +30,16 @@ for i in "${!ids[@]}"; do
   while IFS= read -r p; do
     case "$p" in .claude/*) continue ;; hooks/hooks.json|hooks/scripts/harness-integrity-gate.sh) echo "join: protected $u $p"; bad=1; continue ;; esac
     us_listed "$p" "$W/e.$i" || { echo "join: scope $u $p"; bad=1; }
-  done < <(git diff --no-renames --name-only "$baseline" "$b")
+  done < <(git diff --no-ext-diff --no-renames --name-only "$baseline" "$b")
 done
 [ "$bad" = 0 ] || exit 1
 last="$(git rev-parse HEAD)"
 for i in "${!ids[@]}"; do
   u="${ids[$i]}"; b="${brs[$i]}"
-  git diff --no-renames --binary "$baseline" "$b" -- . ':!.claude' > "$W/p"
+  git diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ --no-renames --binary "$baseline" "$b" -- . ':!.claude' > "$W/p"
   if [ -s "$W/p" ] && ! git apply --3way --index < "$W/p" >/dev/null 2>&1; then
-    git diff --name-only --diff-filter=U > "$W/u"
-    [ -s "$W/u" ] || git diff --no-renames --name-only "$baseline" "$b" -- . ':!.claude' > "$W/u"
+    git diff --no-ext-diff --no-renames --name-only --diff-filter=U > "$W/u"
+    [ -s "$W/u" ] || git diff --no-ext-diff --no-renames --name-only "$baseline" "$b" -- . ':!.claude' > "$W/u"
     while IFS= read -r p; do echo "join: conflict $u $p"; done < "$W/u"
     git reset -q --hard "$last"; exit 1
   fi
