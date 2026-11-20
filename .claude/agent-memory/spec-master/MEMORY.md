@@ -14,5 +14,6 @@
 - [Grep for the deliverable before speccing it](feedback_grep_for_the_deliverable_before_speccing_it.md) — a shipped detector can meet 6/7 criteria while the goal fails because NOTHING invokes it; also: enumerate the shipped set, don't trust the glob.
 - [Hook payloads meet repo-wide pins](project_hook_payload_repo_wide_pins.md) — a new hooks/scripts/ file broke state-access M5; run the whole suite on the clone, source state-access.sh with `|| true`.
 - [Gate runtime vs hook timeout](project_gate_runtime_vs_hook_timeout.md) — a testAndLintCommand over 600 s is cancelled silently; validate.sh hit 1729 s (nested guard re-run).
+- [Worktree hooks are blind](project_worktree_hooks_blind.md) — isolation-worktree agents: base origin/master, hooks judge the main clone, path gates silently allow; replay, never infer.
 - [Techniques](TECHNIQUES.md) — how-to notes (bash, gates, tests); grep it by keyword before solving a mechanics problem
 - [Archive](ARCHIVE.md) — closed-plan and project notes; grep it before concluding none exists
