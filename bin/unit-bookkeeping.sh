@@ -4,7 +4,7 @@
 # review <unit> <baseline> [--implementer-tier <t>]: reviewer-tier.sh plus the reviewer dispatch header.
 # The header names the implementer tier only from that flag; no tier is stored. Never deletes anything.
 # check <unit> <baseline> [--contract <path>]: the small-lane check that replaces the reviewer (rules C1-C8).
-# flag <defer|skip> <reason>: puts "<kind>: <reason>" first in every existing pending-review flag.
+# flag <defer|skip> [--unit <id>] <reason>: puts "<kind>: <reason>" first in every existing pending-review flag.
 # repo: prints "repo: small|large files=<n> lines=<n>" for the tracked files outside .claude and docs/plans.
 dir="$(cd "$(dirname "$0")" && pwd)"
 state="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
@@ -207,13 +207,15 @@ check_cmd() {
 }
 
 flag_cmd() {
-  local kind="${2:-}" reason f n=0 tmp
+  local kind="${2:-}" reason f n=0 tmp only=""
   case "$kind" in defer|skip) ;; *) usage ;; esac
+  if [ "${3:-}" = --unit ]; then only="${4:-}"; check_unit "$only"; shift 2; fi
   reason="${*:3}"
   case "$reason" in *$'\n'*) usage ;; esac
   [ -n "$(printf '%s' "$reason" | tr -d '[:space:]')" ] || usage
   for f in "$state"/.pending-review.*; do
     [ -f "$f" ] && [ ! -L "$f" ] || continue
+    [ -z "$only" ] || [[ "$(tail -n 1 "$f")" == *" unit=$only" ]] || continue
     tmp="$(mktemp)"
     { printf '%s: %s\n' "$kind" "$reason"; cat "$f"; } > "$tmp" \
       && dd if="$tmp" of="$f" conv=notrunc,nocreat status=none 2>/dev/null && n=$((n + 1))

@@ -82,14 +82,14 @@ prompt="$(echo "$input" | jq -r '.tool_input.prompt // empty' 2>/dev/null || tru
 # Review-dispatch record for the stop gate: logged on exit 0 only, for a reviewer dispatch whose first
 # non-blank line is `Unit: <id>`.
 rd_unit=""
-if persona_matches_gate "$target_type" "reviewer"; then
-  rd_first=""
-  while IFS= read -r rd_line; do
-    if [ -n "${rd_line//[[:space:]]/}" ]; then rd_first="$rd_line"; break; fi
-  done <<< "$prompt"
-  if [[ $rd_first =~ ^Unit:[[:space:]]+([A-Za-z0-9][${UNIT_ID_CHARCLASS}]{0,63})[[:space:]]*$ ]]; then
-    rd_unit="${BASH_REMATCH[1]}"
-  fi
+dispatch_unit=""
+rd_first=""
+while IFS= read -r rd_line; do
+  if [ -n "${rd_line//[[:space:]]/}" ]; then rd_first="$rd_line"; break; fi
+done <<< "$prompt"
+if [[ $rd_first =~ ^Unit:[[:space:]]+([A-Za-z0-9][${UNIT_ID_CHARCLASS}]{0,63})[[:space:]]*$ ]]; then
+  dispatch_unit="${BASH_REMATCH[1]}"
+  if persona_matches_gate "$target_type" "reviewer"; then rd_unit="$dispatch_unit"; fi
 fi
 rd_exit() {
   local rc=$? rd_tu rd_ph

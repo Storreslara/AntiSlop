@@ -234,6 +234,14 @@ rm -f "$P1" "$P2"
 bash "$UB" flag skip 'gone' >/dev/null 2>&1; r3=$?
 [ "$r1" = 2 ] && [ "$r2" = 2 ] && [ "$r3" = 1 ] && ! ls "$T/repo/.claude"/.pending-review.* >/dev/null 2>&1 && ok "(rv-f2) blank reason exits 2, missing flag exits 1 and none is created" || bad "(rv-f2) r1=$r1 r2=$r2 r3=$r3"
 
+# (ub-unit) flag --unit rewrites only that unit's flag; no match creates nothing
+printf 'ts agent=a unit=u1\n' > "$P1"; printf 'ts agent=b unit=u10\n' > "$P2"; printf 'ts agent=c\n' > "$T/repo/.claude/.pending-review.a3"
+o="$(bash "$UB" flag defer --unit u1 'mine')"; rc=$?
+bash "$UB" flag skip --unit u9 'none' >/dev/null 2>&1; r2=$?
+bash "$UB" flag skip --unit 'bad id' 'x' >/dev/null 2>&1; r3=$?
+[ "$rc" = 0 ] && [ "$o" = 'flag: defer flags=1' ] && [ "$(sed -n 1p "$P1")" = 'defer: mine' ] && [ "$(sed -n 1p "$P2")" = 'ts agent=b unit=u10' ] && [ "$(sed -n 1p "$T/repo/.claude/.pending-review.a3")" = 'ts agent=c' ] && [ "$r2" = 1 ] && [ "$r3" = 2 ] && ok "(ub-unit) --unit u1 rewrites only u1's flag; u9 exits 1; bad id exits 2" || bad "(ub-unit) rc=$rc out=$o r2=$r2 r3=$r3"
+rm -f "$P1" "$P2" "$T/repo/.claude/.pending-review.a3"
+
 # rv-harden flag: a symlinked flag is skipped; a flag deleted mid-write is not re-created.
 printf 'real\n' > "$T/target"; ln -s "$T/target" "$P1"
 o="$(bash "$UB" flag defer 'sym')"; rc=$?

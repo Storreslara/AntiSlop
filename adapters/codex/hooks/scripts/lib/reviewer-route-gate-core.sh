@@ -32,6 +32,13 @@ if [ -f "$config" ] && [ -n "$target_type" ]; then
   shopt -s nullglob
   pending_flags=( "${dot}"/.pending-review.* )
   shopt -u nullglob
+  blocking_flags=()
+  for flag in ${pending_flags[@]+"${pending_flags[@]}"}; do
+    flag_unit=""
+    [[ "$(tail -n 1 "$flag" 2>/dev/null || true)" =~ \ unit=([^[:space:]]+)$ ]] && flag_unit="${BASH_REMATCH[1]}"
+    if [ -z "${dispatch_unit:-}" ] || [ -z "$flag_unit" ] || [ "$flag_unit" = "$dispatch_unit" ]; then blocking_flags+=( "$flag" ); fi
+  done
+  pending_flags=( ${blocking_flags[@]+"${blocking_flags[@]}"} )
   if [ "${#pending_flags[@]}" -gt 0 ] && ! [ "$(jq -r '.reviewGating.mode // "enforce"' "$config" 2>/dev/null || echo enforce)" = "off" ]; then
     gated="$(jq -r '.gatedAgents[]? // empty' "$config" 2>/dev/null || true)"
     [ -n "$gated" ] || gated="lead-programmer"
@@ -95,6 +102,9 @@ if [ -f "$config" ] && persona_matches_gate "$target_type" reviewer; then
       case "$(head -n 1 "$flag" 2>/dev/null || true)" in
         "defer: "*|"skip: "*|"review-dispatched: "*) continue ;;
       esac
+      flag_unit=""
+      [[ "$(tail -n 1 "$flag" 2>/dev/null || true)" =~ \ unit=([^[:space:]]+)$ ]] && flag_unit="${BASH_REMATCH[1]}"
+      if [ -n "${dispatch_unit:-}" ] && [ -n "$flag_unit" ] && [ "$flag_unit" != "$dispatch_unit" ]; then continue; fi
       tmp="$(mktemp "${dot}/.review-dispatched-tmp.XXXXXX" 2>/dev/null)" || continue
       if { printf 'review-dispatched: %s\n' "$ts" && cat "$flag"; } > "$tmp" 2>/dev/null \
          && chmod 644 "$tmp" 2>/dev/null \

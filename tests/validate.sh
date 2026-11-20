@@ -1624,6 +1624,15 @@ else
 fi
 
 echo
+echo "== tests/swarm-route.test.sh: the route gate blocks only the dispatch's own unit =="
+if bash tests/swarm-route.test.sh; then
+  echo "OK   tests/swarm-route.test.sh"
+else
+  echo "FAIL tests/swarm-route.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/plan-size-cap.test.sh: size caps on spec-master plans and contracts =="
 if bash tests/plan-size-cap.test.sh; then
   echo "OK   tests/plan-size-cap.test.sh"
