@@ -1642,6 +1642,15 @@ else
 fi
 
 echo
+echo "== tests/wave-proof.test.sh: the wave proof rejects a wave that is not independent =="
+if bash tests/wave-proof.test.sh; then
+  echo "OK   tests/wave-proof.test.sh"
+else
+  echo "FAIL tests/wave-proof.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/plan-size-cap.test.sh: size caps on spec-master plans and contracts =="
 if bash tests/plan-size-cap.test.sh; then
   echo "OK   tests/plan-size-cap.test.sh"
