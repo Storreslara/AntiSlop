@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-11), each in a throwaway repo.
+# wave-join.sh (sp-join): (wj-1) to (wj-13), each in a throwaway repo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -116,6 +116,24 @@ printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-co
 run "$base" c/u1.md:b1
 want "(wj-11) commit failed" 2 'join: unmeasurable commit failed u1'
 grep -q 'join: done' <<<"$out" && bad "(wj-11) done printed" || ok "(wj-11) no done"
+
+memstate() { git diff --cached -- .claude/agent-memory; echo '--'; git diff -- .claude/agent-memory; }
+newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; echo n0 > .claude/agent-memory/n.md
+git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"
+branch b1 shared.txt=s1; branch b2 shared.txt=s2
+echo m1 > .claude/agent-memory/m.md; git add .claude/agent-memory/m.md; echo n1 > .claude/agent-memory/n.md
+before="$(memstate)"
+run "$base" c/u1.md:b1 c/u2.md:b2
+want "(wj-12) conflict" 1 'join: conflict u2 shared.txt'
+[ "$(memstate)" = "$before" ] && [ "$(cat shared.txt)" = s1 ] && ok "(wj-12) staged and unstaged edits survive" || bad "(wj-12) memory: $(memstate)"
+[ -z "$(git log --format= --stat "$base..HEAD" -- .claude/agent-memory)" ] && [ -n "$(git log --format=%H "$base..HEAD")" ] && ok "(wj-12) no memory path committed" || bad "(wj-12) committed: $(git show --stat HEAD)"
+
+newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"
+branch b1 shared.txt=s1; branch b2 shared.txt=s2
+echo m1 > .claude/agent-memory/m.md; git add .claude/agent-memory/m.md; echo m2 > .claude/agent-memory/m.md
+run "$base" c/u1.md:b1 c/u2.md:b2
+want "(wj-13) conflict" 1 'join: conflict u2 shared.txt'
+[ "$(git show :.claude/agent-memory/m.md)" = m1 ] && [ "$(cat .claude/agent-memory/m.md)" = m2 ] && ok "(wj-13) staged+unstaged mix survives" || bad "(wj-13) index=$(git show :.claude/agent-memory/m.md) tree=$(cat .claude/agent-memory/m.md)"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0
