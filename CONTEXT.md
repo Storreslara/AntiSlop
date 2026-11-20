@@ -261,7 +261,10 @@ Amended (0.32.0): `stop-gate.sh` exits at once under `off` and runs no test+lint
   when the reviewer gives a verdict under [[review gating off]]:
   `{ts, unit, verdict, classes, tier}`, class labels only. It is the ledger
   line; the [[advisory verdict]] is the reviewer's message. It is written
-  under `off` only, and no marker is written with it. _Avoid_: "advisory
+  under `off` only, and no marker is written with it. An INSUFFICIENT-CONTEXT verdict under `off`
+  writes no such line: the reviewer skips the `advisory` call, because the
+  command accepts only PASS or FAIL (`agents/reviewer.md`;
+  `bin/improvement-ledger.js`). _Avoid_: "advisory
   verdict" for the ledger line; "advisory marker" (no marker exists).
 
 **unit-exclusivity axis**:

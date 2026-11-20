@@ -2994,6 +2994,19 @@ Retired (0.32.0): its rows lived in the gate's test suite, deleted with the gate
   re-rendering or the source stamp needs updating. Related to **managed
   mirror** copies and the stamp-refresh mechanism in `--update` semantics.
 
+**plain-update mirror blind spot**:
+(plan 2026-11-20-crsi-followups, unit cf-precheck) — a plain `node bin/cli.js --update`
+  does not regenerate a `.claude/` copy after a same-plugin-version edit. Its
+  version-match fast path (the `needsRender` pre-scan in `bin/cli.js`) re-renders
+  only on a missing destination, a stamp that differs from the plugin version, or,
+  for a raw spec (a hook script or `.claude/bin/` helper, which carries no stamp),
+  byte drift against the source or a stale recorded hash. A rendered mirror whose
+  body changed while its stamp still matches is left alone. So a criterion that
+  checks a mirror must run `bin/cli.js --update --force-render`, and, for a hook or
+  helper copy, compare bytes against the source. A criterion that passes on a plain
+  `--update` proves nothing about the mirror. _Avoid_: "`--update` refreshes the
+  mirror" (true only for a stamp change or a raw spec).
+
 **disarm surface**:
 (unit gh423, 2026-08-27) — the config field set whose weakening turns a
   trust gate off. Defined exactly by `normalize_disarm_surface()` in
