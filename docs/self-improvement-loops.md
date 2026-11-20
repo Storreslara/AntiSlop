@@ -1,4 +1,4 @@
-# How this plugin improves itself: the two feedback loops
+# How this plugin improves itself: the three feedback loops
 
 This repo (`antislop`, formerly `seb-personas`) ships two independent, but
 complementary, mechanisms for generating evidence about whether the persona
@@ -24,9 +24,14 @@ usage. Loop A generates hypotheses Loop B would be well-suited to validate
 (see "Where the loops meet" below), though that combination hasn't been run
 yet.
 
+A third loop, Loop C (the improvement ledger), runs in every project that
+installs the plugin; see "Loop C" below.
+
 ---
 
 ## Loop A: the telemetry self-improvement loop (`~/claude_trace`)
+
+Note: the repo was renamed; paths below written as `~/seb_claude_setup` now live at `~/AntiSlop`.
 
 ### Why it exists
 
@@ -293,6 +298,58 @@ no cost/turns/wall-time data, no holdout run. It was a product decision —
 that the cutoff itself was the more urgent problem. It remains an open
 hypothesis for this harness to validate or refute after the fact, not a
 confirmed result.
+
+---
+
+## Loop C: the improvement ledger (every project)
+
+Loop C records, per project, how the review harness is performing and lets
+the owner approve or reject proposed edits to the harness. It is
+"propose, human applies": nothing in it edits the harness on its own.
+
+**Ledger (D2).** `node .claude/bin/improvement-ledger.js init` creates
+`.claude/improvement-ledger/` with `ledger.json` (problems and attempts),
+`signals.jsonl` (one line per `collect`), `advisory-outcomes.jsonl`,
+`gate-fp.jsonl` (false positives recorded with `gate-fp`) and `proposals/`
+(saved patches).
+
+**Signals (D4).** `collect` appends counts and class labels only, never block
+text. Its escaped-defect rule: a unit counts toward `escaped_defects` when a
+commit whose subject matches `^fix\(<id>\)` has a committer date after the
+unit's `.pass` marker; without git history the value is `null`.
+
+**Verdicts (D5).** `rescore` marks an approved attempt `applied` once
+`git apply --check -R` accepts its patch, then scores it as `worked`, `worse`,
+`no_change` or `inconclusive` against the metric it predicted.
+
+**Held-out surfaces (D6).** An attempt touching a held-out path (the reviewer
+persona, `bin/review-precheck.sh`, `hooks/scripts/reviewer-tier.sh`,
+`bin/unit-size.sh`, any `hooks/` file or the protocol templates) is recorded
+with `heldout_required`; record the replay with `heldout <attempt-id> --replay
+pass|fail`, and a `fail` makes the verdict `worse`.
+
+**Surface classes (D7).** Each patch target is tighten-only, open or closed.
+A loosening edit to a tighten-only file is accepted only when that path is
+listed in `improvementLedger.openSurfaces` in `persona-config.json`.
+
+**Optimizer (D8).** `agents/improvement-optimizer.md` is slim-tier and opt-in
+(`--personas=improvement-optimizer`). Its frontmatter is `tools: Read, Grep, Glob`
+with no `memory:` field, so it drafts proposals as text and never applies an
+edit; `propose` checks a patch with `git apply --check` only.
+
+**Export and session start (D10).** With `improvementLedger.export` set to
+`true`, `export` rewrites
+`~/.claude/antislop-improvement-ledger/<project-id>.jsonl` from a whitelist of
+timestamps, counts, labels, tier, `escaped` and `source`. When the plugin
+version changes, the session-start hook prints a line asking for a review.
+
+**Usage.** Run `/antislop:improvement-review`, which runs `collect`, `rescore`
+and `digest`, then records each proposal with `propose` and the owner's call
+with `decide`. The CLI lists its subcommands:
+
+```
+subcommands: init validate open-problem collect gates gate-fp advisory export propose decide heldout rescore digest
+```
 
 ---
 

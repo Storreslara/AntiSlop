@@ -124,6 +124,8 @@ By default it runs the sections in parallel lanes; `--serial` runs them one afte
 - `docs/design.md`, `docs/trust-model.md` — residual risks and trust boundary.
 - `docs/microworld/README.md`, `docs/microworld-dashboard-capabilities.md` —
   per-unit runnable fixtures and the dashboard.
+- `docs/self-improvement-loops.md` — the three feedback loops; Loop C is the
+  per-project improvement ledger, driven by `/antislop:improvement-review`.
 - `skills/install-antislop/SKILL.md` — full install flow. `CONTRIBUTING.md` —
   contributing; for odd behaviour try `/antislop:update-antislop` first.
 
