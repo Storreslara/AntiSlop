@@ -3,11 +3,7 @@
 # Prints `join:` lines on stdout: `done units=<ids>` (exit 0), `base|scope|protected|conflict` lines (exit 1), `unmeasurable <reason>` (exit 2).
 set -uo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-W="$(mktemp -d)"
-# Unstaged .claude/agent-memory edits: a verbatim copy in $W/mem goes back byte for byte on every exit, signals included.
-memback() { [ ! -d "$W/mem" ] || { rm -rf .claude/agent-memory && cp -a "$W/mem" .claude/agent-memory; }; }
-trap 'memback || { echo "join: unmeasurable memory restore, copy kept at $W/mem"; exit 2; }; rm -rf "$W"' EXIT
-trap 'exit 130' INT; trap 'exit 143' TERM
+W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 unmeasurable() { echo "join: unmeasurable $*"; exit 2; }
 [ "$#" -ge 2 ] || unmeasurable usage
 baseline="$1"; shift
@@ -16,8 +12,7 @@ lib="$dir/../hooks/scripts/lib/unit-scope.sh"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || unmeasurable "not a git repo"
 cd "$top" || unmeasurable "no top"
 git rev-parse -q --verify "$baseline^{commit}" >/dev/null || unmeasurable "bad baseline $baseline"
-[ -z "$(git status --porcelain -- . ':!.claude/agent-memory')" ] || unmeasurable "dirty tree"
-[ -z "$(git diff --cached --ita-visible-in-index --name-only -- .claude/agent-memory)" ] || unmeasurable "memory edits"
+[ -z "$(git status --porcelain)" ] || unmeasurable "dirty tree"
 ids=(); brs=(); i=0
 for a in "$@"; do
   c="${a%%:*}"; b="${a#*:}"; [ "$c" != "$a" ] && [ -n "$b" ] || unmeasurable "bad argument $a"
@@ -39,7 +34,6 @@ for i in "${!ids[@]}"; do
 done
 [ "$bad" = 0 ] || exit 1
 last="$(git rev-parse HEAD)"
-[ ! -d .claude/agent-memory ] || { cp -a .claude/agent-memory "$W/m" && mv "$W/m" "$W/mem"; } || unmeasurable "memory copy"
 for i in "${!ids[@]}"; do
   u="${ids[$i]}"; b="${brs[$i]}"
   git diff --no-renames --binary "$baseline" "$b" -- . ':!.claude' > "$W/p"
@@ -55,7 +49,7 @@ done
 regen=none
 if [ -f bin/cli.js ]; then
   node bin/cli.js --update --force-render >/dev/null 2>&1
-  git add -A -- . ':!.claude/agent-memory'
+  git add -A
   if ! git diff --cached --quiet; then
     git commit -q -m "chore(wave-join): regenerate derived copies" || unmeasurable "commit failed regen"
     regen="$(git rev-parse --short HEAD)"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-15), each in a throwaway repo.
+# wave-join.sh (sp-join): (wj-1) to (wj-11), each in a throwaway repo; (wj-10) any .claude/agent-memory change stops the join.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -66,12 +66,12 @@ want "(wj-5) protected gate" 1 'join: protected u2 hooks/scripts/harness-integri
 
 newrepo; mkdir -p bin
 printf '#!/usr/bin/env node\nrequire("fs").writeFileSync(".claude/derived", "regen\\n");\n' > bin/cli.js
+mkdir -p .claude/agent-memory; echo u > .claude/agent-memory/u.md
 git add -A && git commit -qm stub && base="$(git rev-parse HEAD)"
 branch b1 a.txt=one .claude/x.md=b1; branch b2 b.txt=two .claude/x.md=b2
-mkdir -p .claude/agent-memory; echo u > .claude/agent-memory/u.md
 run "$base" c/u1.md:b1 c/u2.md:b2
 want "(wj-6) done" 0 'join: done units=u1,u2'
-[ "$(cat .claude/agent-memory/u.md)" = u ] && [ -z "$(git log --format=%H "$base..HEAD" -- .claude/agent-memory)" ] && ok "(wj-6) untracked memory kept, not committed" || bad "(wj-6) memory: $(git log --stat "$base..HEAD")"
+[ "$(cat .claude/agent-memory/u.md)" = u ] && [ -z "$(git log --format=%H "$base..HEAD" -- .claude/agent-memory)" ] && ok "(wj-6) memory kept, not committed" || bad "(wj-6) memory: $(git log --stat "$base..HEAD")"
 has "(wj-6) regenerated" '^join: regenerated [0-9a-f]{7,}$'
 [ "$(cat .claude/x.md)" = base ] && [ "$(cat .claude/derived)" = regen ] && ok "(wj-6) .claude edits dropped, copies regenerated" || bad "(wj-6) .claude state"
 
@@ -106,50 +106,27 @@ want "(wj-9) renamed protected" 1 'join: protected u1 hooks/hooks.json'
 has "(wj-9) renamed unlisted" '^join: scope u2 other.txt$'
 [ "$(git rev-parse HEAD)" = "$base2" ] && ok "(wj-9) nothing merged" || bad "(wj-9) merged"
 
-newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"
-branch b1 shared.txt=s1; branch b2 shared.txt=s2
-echo m1 > .claude/agent-memory/m.md
-run "$base" c/u1.md:b1 c/u2.md:b2
-want "(wj-10) conflict" 1 'join: conflict u2 shared.txt'
-[ "$(cat .claude/agent-memory/m.md)" = m1 ] && [ "$(cat shared.txt)" = s1 ] && ok "(wj-10) memory edit survives" || bad "(wj-10) memory: $(cat .claude/agent-memory/m.md)"
+memstate() { git status --porcelain -uall; find .claude/agent-memory -type f 2>/dev/null | sort | xargs -r md5sum; }
+for m in edit untracked deleted ita; do
+  newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"
+  branch b1 a.txt=one
+  case "$m" in
+    edit) echo m1 > .claude/agent-memory/m.md ;;
+    untracked) echo u > .claude/agent-memory/u.md ;;
+    deleted) rm -rf .claude/agent-memory ;;
+    ita) echo x > .claude/agent-memory/ita.md; git add -N .claude/agent-memory/ita.md ;;
+  esac
+  before="$(memstate)"
+  run "$base" c/u1.md:b1
+  want "(wj-10) $m memory stops" 2 'join: unmeasurable dirty tree'
+  [ "$(memstate)" = "$before" ] && [ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-10) $m: nothing changed" || bad "(wj-10) $m: $(memstate)"
+done
 
 newrepo; branch b1 a.txt=one
 printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit
 run "$base" c/u1.md:b1
 want "(wj-11) commit failed" 2 'join: unmeasurable commit failed u1'
 grep -q 'join: done' <<<"$out" && bad "(wj-11) done printed" || ok "(wj-11) no done"
-
-memstate() { git ls-files -s -- .claude/agent-memory; git status --porcelain -uall -- .claude/agent-memory; (cd .claude/agent-memory && find . -printf '%m %p\n' | sort && find . -type f | sort | xargs md5sum); }
-memrepo() { newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; echo n0 > .claude/agent-memory/n.md; git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"; }
-memrepo; branch b1 shared.txt=s1; branch b2 shared.txt=s2
-rm .claude/agent-memory/m.md; echo n1 > .claude/agent-memory/n.md; chmod +x .claude/agent-memory/n.md; mkdir .claude/agent-memory/d; echo u > .claude/agent-memory/d/u.md
-before="$(memstate)"
-run "$base" c/u1.md:b1 c/u2.md:b2
-want "(wj-12) conflict" 1 'join: conflict u2 shared.txt'
-[ "$(memstate)" = "$before" ] && [ "$(cat shared.txt)" = s1 ] && ok "(wj-12) unstaged edit, deletion, mode and new files survive" || bad "(wj-12) memory: $(memstate)"
-[ -z "$(git log --format= --stat "$base..HEAD" -- .claude/agent-memory)" ] && [ -n "$(git log --format=%H "$base..HEAD")" ] && ok "(wj-12) no memory path committed" || bad "(wj-12) committed: $(git show --stat HEAD)"
-
-memrepo; branch b1 shared.txt=s1; branch b2 shared.txt=s2
-echo m1 > .claude/agent-memory/m.md; git add .claude/agent-memory/m.md; echo m2 > .claude/agent-memory/m.md; echo n1 > .claude/agent-memory/n.md
-before="$(memstate)"
-run "$base" c/u1.md:b1 c/u2.md:b2
-want "(wj-13) staged memory stops" 2 'join: unmeasurable memory edits'
-[ "$(memstate)" = "$before" ] && [ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-13) nothing changed" || bad "(wj-13) memory: $(memstate)"
-
-memrepo; branch b1 shared.txt=s1; branch b2 shared.txt=s2
-echo x > .claude/agent-memory/ita.md; git add -N .claude/agent-memory/ita.md
-before="$(memstate)"
-run "$base" c/u1.md:b1 c/u2.md:b2
-want "(wj-14) intent-to-add stops" 2 'join: unmeasurable memory edits'
-[ "$(memstate)" = "$before" ] && [ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-14) file intact, nothing changed" || bad "(wj-14) memory: $(memstate)"
-
-memrepo; branch b1 a.txt=one
-echo m1 > .claude/agent-memory/m.md; echo u > .claude/agent-memory/u.md
-printf '#!/bin/sh\nkill -TERM $(ps -o ppid= -p $PPID)\nsleep 1\necho junk > .claude/agent-memory/m.md; rm -f .claude/agent-memory/u.md\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit
-before="$(memstate)"
-run "$base" c/u1.md:b1
-[ "$rc" = 143 ] && ok "(wj-15) SIGTERM exit" || bad "(wj-15) rc=$rc out=$out"
-[ "$(memstate)" = "$before" ] && ok "(wj-15) memory edits as before" || bad "(wj-15) memory: $(memstate)"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0
