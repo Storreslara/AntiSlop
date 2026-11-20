@@ -2645,18 +2645,17 @@ async function main() {
   const personaSelection = selected.filter((p) => OPTIONAL_PERSONAS.includes(p)).concat(includeResearcher ? ['researcher'] : []);
 
   if (existingPersonaConfig) {
-    const priorSelection = migrateLegacyPersonaTokens(existingPersonaConfig.personaSelection || []);
-    for (const p of OPTIONAL_PERSONAS.concat('researcher')) {
-      if (priorSelection.includes(p) && !personaSelection.includes(p) && fs.existsSync(path.join(agentsDir, `${p}.md`))) {
-        console.log(`Note: ${p} is no longer selected; left .claude/agents/${p}.md on disk (delete it to remove the persona).`);
-      }
-    }
     // --overwrite over an existing install: preserve every judgment-driven
     // field (testAndLintCommand, protectedPaths, etc.) exactly as recorded —
     // this CLI has no way to re-derive those from a repo scan, only
     // /install-antislop --update does. Only refresh what a plain re-copy of
     // the mechanical files actually implies: the selection (if explicitly
     // overridden) and the version stamp.
+    for (const p of OPTIONAL_PERSONAS.concat('researcher')) {
+      if ((existingPersonaConfig.personaSelection || []).includes(p) && !personaSelection.includes(p) && fs.existsSync(path.join(agentsDir, `${p}.md`))) {
+        console.log(`Note: ${p} is no longer selected; left .claude/agents/${p}.md on disk (delete it to remove the persona).`);
+      }
+    }
     existingPersonaConfig.personaSelection = personaSelection;
     warnIfDowngradeStamp(existingPersonaConfig.pluginVersion, version, '.claude/persona-config.json');
     existingPersonaConfig.pluginVersion = version;

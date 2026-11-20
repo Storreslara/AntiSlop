@@ -2,7 +2,6 @@
 
 ## [Unreleased]
 
-- **Overwrite note resolves legacy tokens (cc-overwrite).** The `--overwrite` dropped-persona note in `bin/cli.js` compares the new selection against the prior `personaSelection` after `migrateLegacyPersonaTokens` (no deprecation log), so a prior `planner` or `repo-historian` now notes the dropped `spec-master` or `scribe`; the note is the only change. Pins `(cfo-3)` and `(cfo-4)` in `tests/cli-backfill.test.js`.
 - **Precheck pins for US bytes, bare criteria and long runs (cc-precheck).** `tests/review-precheck.test.sh` (cpd-1) to (cpd-3) pin that a spec holding a `\037` fails closed, that a criterion with no `exit:` or `stdout:` line prints `want=none`, and that a long run with neither line is deferred; `bin/review-precheck.sh` gains a comment on the `then` regex and tabs. No behaviour change.
 - **Ledger session-start test checks every exit status (cc-session).** `(cfs-2)` in `tests/improvement-ledger.test.sh` requires exit 0 from both hook runs, and `(cfs-4)` prints `SKIP (cfs-4) ...` instead of an `OK` line when run as root. Test-only.
 - **Overwrite reports a dropped persona (cf-overwrite).** `bin/cli.js --overwrite` over an existing install prints `Note: <p> is no longer selected; left .claude/agents/<p>.md on disk (delete it to remove the persona).` for each optional persona or `researcher` that was in the prior `personaSelection`, is dropped by the new selection and still has its agent file; it deletes nothing. Pins `(cfo-1)` and `(cfo-2)` in `tests/cli-backfill.test.js`.
