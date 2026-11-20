@@ -5,7 +5,6 @@ Plan U4 of `docs/plans/2026-11-19-swarm-parallel.md` plus:
 - Usage `wave-proof.sh [--join-owns <path>]... <contract>...`. Files via `us_entries` (as unit-size.sh); `## Depends on`: `- <unit-id>` bullets.
 - Every pass skips `.claude/` paths. Release files: `CHANGELOG.md`, `.claude-plugin/plugin.json`, `package.json`.
 - A test (`git ls-files tests`) names a path if it holds the full path or basename as a fixed string.
-- `proof:` lines go to stdout (criteria 2-3).
 - Pairs in argument order, a line per pair and path; pass ids comma-joined.
 - Unmeasurable: no contract, `missing <path>`, no `Unit:` or entries, no unit-size.sh.
 - gating-off: `.reviewGating.mode` is `off` in `${CLAUDE_PROJECT_DIR:-<top>}/.claude/persona-config.json`.
@@ -50,7 +49,7 @@ Criterion 5's suites read these; edit none.
 5. run: `for t in bin-helpers-scaffold harness-integrity-gate scope-libs unit-size; do bash tests/$t.test.sh >&/dev/null || echo $t; done; for m in prose code-hdg code-bin; do bash tests/escalation-retired.test.sh $m >&/dev/null || echo $m; done; for j in cli-hook-propagation cli-backfill orchestrator-model protocol-cross-references; do node tests/$j.test.js >&/dev/null || echo $j; done` (Bash tool timeout 600000)
    exit: 0
    stdout: empty
-6. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
+6. run: `cmp {,.claude/}bin/wave-proof.sh && node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` (after last commit)
    exit: 0
    stdout: empty
 7. run: `bash tests/validate.sh >/dev/null 2>&1` (Bash tool timeout 600000)

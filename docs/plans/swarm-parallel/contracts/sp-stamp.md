@@ -1,14 +1,14 @@
 Unit: sp-stamp
 
 ## Objective
-Plan U3 of `docs/plans/2026-11-19-swarm-parallel.md` as written, plus:
-- Dispatch after sp-flags passes: it reads sp-flags's `writer_unit`; both edit `stop-gate-core.sh`.
-- `dispatch-hygiene.sh` parses the unit as its lane record does, still touches the global stamp, and touches `.writer-dispatch-stamp.<unit>` in the same EXIT trap, only on exit 0.
-- The per-unit check compares only `reviewed/<writer_unit>.pass`, `.fail` and `.blocked`; keep the global loop and its `reviewed/*.blocked` text (D9).
-- Rewrite the rule-6 header comment on the stamp (l2-sg2) for both paths.
+Plan U3 of `docs/plans/2026-11-19-swarm-parallel.md` plus:
+- After sp-flags passes: it reads its `writer_unit`; both edit `stop-gate-core.sh`.
+- `dispatch-hygiene.sh` parses the unit as its lane record does, still touches the global stamp, and also `.writer-dispatch-stamp.<unit>` in the same EXIT trap, only on exit 0.
+- The per-unit check reads only `reviewed/<writer_unit>.{pass,fail,blocked}`; keep the global loop and its `reviewed/*.blocked` text (D9).
+- Rewrite the stamp's rule-6 header comment (l2-sg2) for both paths.
 - No charclass pinned by state-access-constraints 2a/2b, no new `source`.
 
-Cases in `tests/swarm-stamp.test.sh`, above `failures > 0`; stops go through `hooks/scripts/stop-gate.sh` with a lane record, as in `tests/swarm-flags.test.sh`:
+Cases in `tests/swarm-stamp.test.sh` above `failures > 0`; stops run `hooks/scripts/stop-gate.sh` with a lane record (as `tests/swarm-flags.test.sh`):
 - (ss-1) an allowed gated `Unit: u1` dispatch touches `.writer-dispatch-stamp.u1` and the global stamp; a refused one neither; no `Unit:` only the global
 - (ss-2) writer u2 with its stamp: a newer `u1.pass` does not trip its stop
 - (ss-3) writer u2 with its stamp: a newer `u2.fail` trips it
@@ -20,7 +20,7 @@ One `[Unreleased]` bullet naming `sp-stamp`, no `c41_pattern` phrase.
 - sp-flags
 
 ## Tests that must stay green
-Criterion 3's suites run, copy or pin these files. Edit none.
+Criterion 3's suites; edit none.
 
 ## Affected files
 - `hooks/scripts/dispatch-hygiene.sh`
@@ -49,7 +49,7 @@ Criterion 3's suites run, copy or pin these files. Edit none.
 3. run: `for t in abtest-blind adapter-stop-gate-parity dispatch-hygiene review-gating-off reviewer-route-gate-caller self-report-tally state-access-constraints state-distinctions-manifest stop-gate swarm-flags writer-scope-gate harness-integrity-gate; do bash tests/$t.test.sh >&/dev/null || echo $t; done; node tests/cli-hook-propagation.test.js >&/dev/null || echo cli` (Bash tool timeout 600000)
    exit: 0
    stdout: empty
-4. run: `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude adapters ':!.claude/agent-memory'` (after last commit)
+4. run: `for f in hooks/scripts/{dispatch-hygiene,lib/stop-gate-core}.sh; do cmp $f .claude/$f || exit; done; node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude adapters ':!.claude/agent-memory'` (after last commit)
    exit: 0
    stdout: empty
 5. run: `bash tests/validate.sh >/dev/null 2>&1` (Bash tool timeout 600000)
