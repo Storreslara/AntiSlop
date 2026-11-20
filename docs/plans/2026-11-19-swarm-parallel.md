@@ -8,7 +8,8 @@ here, S0 included, is dispatched before both. crsi-followups edits files this pl
 `tests/validate.sh`, `bin/cli.js` and `.claude/persona-config.json` (sp-flags, sp-route, sp-stamp, sp-proof,
 sp-specwaves, sp-record), and `agents/reviewer.md` and `bin/review-precheck.sh` (U6, and every contract's criterion
 format). No crsi-followups contract was committed at this revision (2026-11-20), so no swarm contract names one under
-`## Depends on`; this paragraph is the dependency. After crsi-followups lands, re-run each swarm contract's runnable
+`## Depends on`; this paragraph is the dependency. Later on 2026-11-20 all six crsi-followups units landed, so the
+precondition holds; the re-run below is still due. After crsi-followups lands, re-run each swarm contract's runnable
 criteria and the precheck's criterion parse before dispatch; a changed baseline is amended before dispatch (Decision 6).
 
 ## Goal
@@ -90,11 +91,12 @@ Run by the orchestrator after crsi-memory and crsi-followups land. Checked 2026-
 `escaped_rate`, and refuses every `hooks/` target as a closed surface (`bin/improvement-ledger.js:283-286,348`);
 `decide --reason` needs an existing attempt; `open-problem "<root cause>"` stores one free-text name of at most 200
 bytes and no prediction field. The ledger file `.claude/improvement-ledger/ledger.json` is gitignored per-clone state
-(`.gitignore:41`); the durable record of the prediction is Decision 10. Contract not written: Open Question 1.
-With that question's default, the step is one command and one check:
+(`.gitignore:41`); the durable record of the prediction is Decision 10. Owner, 2026-11-20 (Open Question 1, option a):
+the prediction text is the problem name, no ledger code change. Contract: `swarm-parallel/contracts/sp-ledger.md`.
+The step (`init` first when the clone has no ledger):
 `node .claude/bin/improvement-ledger.js open-problem "units run one at a time; swarm predicts R_wall < 1 and R_tokens <= 1.2 over the first 10 wave units"`
-prints a problem id, exit 0; AC: `jq -r '.problems[].name' .claude/improvement-ledger/ledger.json | grep -c 'R_tokens <= 1.2'`
-prints `1`.
+prints a problem id, exit 0. Because the ledger is per-clone, the contract's criteria run the same command on a temp
+project (`--project <tmp>`, jq count `1`) and check this line's text, so they pass on a fresh clone.
 
 ### U0a sp-probe — worktree probe dispatch (measurement, no master deliverable)
 The orchestrator dispatches one lead-programmer with `isolation: "worktree"` and `Unit: sp-probe`. In its worktree it
@@ -212,14 +214,15 @@ contract); `bash tests/harness-integrity-gate.test.sh` and `bash tests/escalatio
 
 ## Open Questions
 
-1. **How S0 stores the prediction text** (from CHK20; Decision 10). No shipped ledger command stores a free-text
+1. **How S0 stores the prediction text** (from CHK20; Decision 10). Answered 2026-11-20 (owner): option (a); S0
+   section and `sp-ledger` contract. Question as asked: no shipped ledger command stores a free-text
    prediction without a patch (S0). Options: (a) recommended default, no code: `open-problem` with the prediction in
    the problem's name (at most 200 bytes), as shown under S0; the name is the problem's root-cause field, so the
    prediction shares it, and no attempt or surface list exists. (b) The smallest addition: an optional `--note "<text>"`
    on `open-problem` stored as a `note` string on the problem, one new unit editing `bin/improvement-ledger.js`, its
    shipped copy and a ledger test; this is a ledger data-shape change, which answer 3 (2026-11-20) excluded, and it
    would follow crsi-followups' ledger polish on the same file. (c) Record nothing in the ledger; Decision 10 is the
-   record and S0 is dropped. S0's contract is written after the answer.
+   record and S0 is dropped. S0's contract was written after the answer.
 
 ## Scribe update hint
 
@@ -231,6 +234,7 @@ contract); `bash tests/harness-integrity-gate.test.sh` and `bash tests/escalatio
 ## Dispatch section
 
 Contracts (linked as written; measured lane from `unit-size.sh --contract` under a scratch `CLAUDE_PROJECT_DIR`):
+- [sp-ledger](swarm-parallel/contracts/sp-ledger.md) (S0): orchestrator step, no writer or reviewer; measures full (files=0, reason=empty: its one path is gitignored); first, after crsi-followups.
 - [sp-probe](swarm-parallel/contracts/sp-probe.md): measured small (files=1); dispatched with `--at-least medium` so its stop writes the flag it measures.
 - [sp-record](swarm-parallel/contracts/sp-record.md): small (files=1); after sp-probe.
 - [sp-flags](swarm-parallel/contracts/sp-flags.md): full (files=9, sensitive).
@@ -238,6 +242,6 @@ Contracts (linked as written; measured lane from `unit-size.sh --contract` under
 - [sp-stamp](swarm-parallel/contracts/sp-stamp.md): full (files=7, sensitive); after sp-flags.
 - [sp-proof](swarm-parallel/contracts/sp-proof.md): full (files=5, sensitive); after sp-stamp. Amended 2026-11-20: stdout verdict, path-or-basename test-read, `escalation-retired` run in its three modes (3068 bytes).
 - [sp-specwaves](swarm-parallel/contracts/sp-specwaves.md): full (files=2, sensitive: `agents/`; plan expected medium); after sp-proof. Amended 2026-11-20: `escalation-retired` run in its three modes (3070 bytes).
-- Not yet written (Decision 6): sp-wave and sp-join after U0b's verdict; sp-docs after sp-join passes; S0 after Open Question 1.
-- Every contract is dispatched only after crsi-followups lands (Build precondition).
+- Not yet written (Decision 6): sp-wave and sp-join after U0b's verdict; sp-docs after sp-join passes.
+- Every contract is dispatched only after crsi-followups lands (Build precondition); crsi-followups landed 2026-11-20.
 Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-wave, sp-join, sp-docs.

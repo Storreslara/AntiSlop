@@ -119,3 +119,5 @@ most 200 bytes. The ledger file is gitignored (`.gitignore:41`). Open Question 1
 (`prose|code-hdg|code-bin`) and exits 2 without one; sp-proof criterion 5 and sp-specwaves criterion 3 called it bare.
 Both now run the three modes.
 
+Round 3 follow-up (2026-11-20): on Open Question 1 the owner chose option (a): S0 runs `open-problem` with the
+prediction text as the problem name; no ledger code change; Decision 10 stays the lasting record (contract `sp-ledger`).

@@ -34,6 +34,7 @@ Plan: `docs/plans/2026-11-19-swarm-parallel.md`. Findings and owner answers: `fi
 - 2026-11-20 Technical constraints & tradeoffs: Q Which stream do the wave-proof criteria read? → A: stdout; `bin/wave-proof.sh` prints every `proof:` line there, and each contract's criteria read the stream the script writes (owner, round 3 Q5; Decision 6)
 - 2026-11-20 External dependencies & integrations: Q Does the plan wait for crsi-followups? → A: yes; built after every crsi-followups unit passes; no crsi-followups contract was committed at this revision, so the dependency is plan text only (coordinator instruction; Build precondition)
 - 2026-11-20 External dependencies & integrations: Q Can S0 store a free-text prediction with a shipped ledger command? → A (self-resolved): no; `propose` needs a patch and refuses `hooks/` targets, `open-problem` stores only a name; how to store it is Open Question 1
+- 2026-11-20 External dependencies & integrations: Q How does S0 store the prediction text? → A: option (a), `open-problem` with the prediction as the problem name; no ledger code change; Decision 10 is the lasting record (owner)
 
 ## Constitution check (.claude/constitution.md v1.2.0)
 - P1 "Verify, don't assume": satisfied — U0a/U0b measure worktree hook behaviour before U6/U7 are contracted (Decision 7).
@@ -62,7 +63,7 @@ Plan: `docs/plans/2026-11-19-swarm-parallel.md`. Findings and owner answers: `fi
 - CHK17: Do Decision 8 and the Units agree that no unit here is wave-eligible? — PASS (U1-U3 share `stop-gate-core.sh`; U4-U8 each depend on an earlier unit)
 - CHK18: Does U1 AC2 (`tests/stop-gate.test.sh`) still fail under its own mutation, given unit 262's recorded class host? — PASS (non-targeted regression gate; vacuity is covered by the targeted (sw-n) cases above `failures > 0`)
 - CHK19: Does the fail-open path in U1 clear every flag, unlike gate-audit-step3's bounded clear that cleared none? — PASS (U1: unresolved reviewer unit deletes every flag; the contract adds a case for it)
-- CHK20 (2026-11-20): Does a shipped ledger command store S0's prediction as text, as Decision 10 requires? — FAIL (missing) — converted to Open Question 1 (current list)
+- CHK20 (2026-11-20): Does a shipped ledger command store S0's prediction as text, as Decision 10 requires? — FAIL (missing) — converted to Open Question 1 (current list); answered 2026-11-20 (owner, option a), revised in place (S0, sp-ledger contract)
 - CHK21 (2026-11-20): Does each criterion that reads `bin/wave-proof.sh` output read the stream the script writes? — FAIL (missing) — revised in place: sp-proof Objective and U4 put every `proof:` line on stdout; sp-specwaves criterion 2 reads only the exit code; the other contracts read test suites through `2>&1`
 - CHK22 (2026-11-20): Can sp-proof criterion 5 and sp-specwaves criterion 3 pass? — FAIL (conflicting) — revised in place: both ran `tests/escalation-retired.test.sh` with no mode, which exits 2 (usage) every time; both now run it in `prose`, `code-hdg` and `code-bin`; measured exit 0, stdout empty at this revision
 - CHK23 (2026-11-20): Do the Build precondition and the contracts agree on crsi-followups? — PASS (plan text only; no contract names a crsi-followups unit, none was committed)
