@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Plan size cap covers undated folders (cf-plancap).** `tests/plan-size-cap.test.sh` dates a contract in an undated plan folder by the commit that first added it and checks the 3072-byte cap from 2026-10-31 (or when no such commit exists); self-tests (f), (g), (h) pin it.
 - **Quiet session-start ledger and watermark access (cf-session).** `hooks/scripts/session-start.sh` silences the shell error when the microworld audit log, its watermark or `.version-seen` cannot be opened, and Job 8 strips whitespace from the version for the compare, the message and the write. The `cfs_run` test helper now returns the hook's exit status, not jq's.
 - **Stricter ledger CLI (cf-ledger).** `improvement-ledger.js` usage shows `[--classes <csv>]`; `advisory` exits 2 with `<flag> needs a value` when `--classes` or `--tier` is followed by another `--` flag; `digest --max-bytes` below the header exits 2 with empty stdout; `decide --reason` holding a newline or CR exits 2 and leaves the ledger unchanged. The `(ilp-n)` cases each get their own ledger directory and the session-start helper `ssh` is renamed `ss_run`.
 - **Reviewer skips advisory call on INSUFFICIENT-CONTEXT (cf-reviewer).** `agents/reviewer.md`'s review-gating `off` bullet now says to skip the `improvement-ledger.js advisory` call for an INSUFFICIENT-CONTEXT verdict, since `advisory` takes only PASS or FAIL.
