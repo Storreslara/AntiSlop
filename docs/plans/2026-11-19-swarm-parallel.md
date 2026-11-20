@@ -227,8 +227,8 @@ A5. **Order**: sp-join, sp-wave (its prose names the join script), sp-docs.
    would follow crsi-followups' ledger polish on the same file. (c) Record nothing in the ledger; Decision 10 is the
    record and S0 is dropped. S0's contract was written after the answer.
 
-2. **Criteria in a worktree** (A2, F4). Answered 2026-11-20 (owner): option (a). (a) Recommended: as A2; a refused reset or precheck parks the wave. (b) (a) after a probe unit measuring both in a worktree, before sp-wave. (c) Writers run no compound criterion; the reviewer runs them first.
-3. **Blind path gates** (F2). Answered 2026-11-20 (owner): option (a). (a) Recommended: accept, A3 and A4 as backstops, no gate edit. (b) A hook unit before sp-join: `writer-scope-gate.sh` judges the `worktreePath` in the transcript's `.meta.json`. (c) (a), and no unit listing a sensitive path joins a wave.
+2. **Criteria in a worktree** (A2, F4). Owner: (a). (a) Recommended: as A2; a refused reset or precheck parks the wave. (b) (a) after a probe unit measuring both in a worktree, before sp-wave. (c) Writers run no compound criterion; the reviewer runs them first.
+3. **Blind path gates** (F2). Owner: (a). (a) Recommended: accept, A3 and A4 as backstops, no gate edit. (b) A hook unit before sp-join: `writer-scope-gate.sh` judges the `worktreePath` in the transcript's `.meta.json`. (c) (a), and no unit listing a sensitive path joins a wave.
 
 ## Scribe update hint
 
