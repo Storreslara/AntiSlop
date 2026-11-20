@@ -3223,6 +3223,40 @@ check('deepMerge dedupes with primitives in arrays (SameValueZero equality appli
       assert.ok(!NOTE.test(r.stdout), r.stdout);
     });
   });
+
+  check('(cfo-3) legacy tokens in the prior selection still note the dropped spec-master and scribe', () => {
+    cfoFixture((cwd, home) => {
+      const a = cfoRun(cwd, home, ['--personas=spec-master,scribe,reviewer']);
+      assert.strictEqual(a.status, 0, a.stdout + a.stderr);
+      const cfgPath = path.join(cwd, '.claude', 'persona-config.json');
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      cfg.personaSelection = ['planner', 'repo-historian', 'reviewer'];
+      fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n');
+      const r = cfoRun(cwd, home, ['--overwrite', '--personas=reviewer']);
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      for (const p of ['spec-master', 'scribe']) {
+        assert.ok(
+          r.stdout.includes(`Note: ${p} is no longer selected; left .claude/agents/${p}.md on disk (delete it to remove the persona).`),
+          r.stdout
+        );
+        assert.ok(fs.existsSync(path.join(cwd, '.claude', 'agents', `${p}.md`)), `${p} file must stay`);
+      }
+    });
+  });
+
+  check('(cfo-4) --overwrite --personas=reviewer over reviewer,researcher notes researcher and keeps its file', () => {
+    cfoFixture((cwd, home) => {
+      const a = cfoRun(cwd, home, ['--personas=reviewer,researcher']);
+      assert.strictEqual(a.status, 0, a.stdout + a.stderr);
+      const r = cfoRun(cwd, home, ['--overwrite', '--personas=reviewer']);
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.ok(
+        r.stdout.includes('Note: researcher is no longer selected; left .claude/agents/researcher.md on disk (delete it to remove the persona).'),
+        r.stdout
+      );
+      assert.ok(fs.existsSync(path.join(cwd, '.claude', 'agents', 'researcher.md')), 'file must stay');
+    });
+  });
 }
 
 if (failures > 0) {
