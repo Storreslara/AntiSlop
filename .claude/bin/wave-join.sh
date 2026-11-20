@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # wave-join.sh (sp-join): merges wave branches into the checked-out branch. Usage: wave-join.sh <baseline> <contract>:<branch>...
-# Prints `join:` lines on stdout: `done units=<ids>` (exit 0), `base|scope|protected|conflict` lines (exit 1), `unmeasurable <reason>` (exit 2).
-# Regen stages by name only tracked .claude/ (not agent-memory) or adapters/ edits and new files under adapters/ or .claude/{bin,hooks,agents,skills}/; any other path prints `scope|protected regen <path>` and is undone (exit 1); ignored files are never added.
+# Prints `join:` lines on stdout: `merged <unit> <sha>` per unit, then `regen needed` and `done units=<ids>` (exit 0); `base|scope|protected|conflict` lines (exit 1); `unmeasurable <reason>` (exit 2).
+# It only merges and never regenerates derived copies: after `join: regen needed` the caller regenerates as a separate step.
 set -uo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -47,51 +47,7 @@ for i in "${!ids[@]}"; do
   git commit -q --allow-empty -m "chore(wave-join): $b ($u)" || unmeasurable "commit failed $u"
   last="$(git rev-parse HEAD)"; echo "join: merged $u $(git rev-parse --short "$last")"
 done
-listing() { git status --porcelain -z --untracked-files=all --no-renames > "$1"; }
-unignored() { git check-ignore -q --no-index -- "$1"; [ "$?" = 1 ]; }
-regen_undo() { # back to $last; deletes only new paths the regen listing showed, never pre-regen or ignored ones
-  local e p; git reset -q "$last"; git reset -q --hard "$last"
-  while IFS= read -r -d '' e; do
-    p="${e:3}"; case "${e:0:2}" in '??'|A?) ;; *) continue ;; esac
-    [ -z "${pre[$p]+1}" ] && unignored "$p" && rm -f -- "$p"
-  done < "$W/s"
-}
-regen_check() { # judges each regen listing entry; allowed paths go to allow[]
-  local e x p ok bad=0
-  [ "$(git rev-parse HEAD)" = "$last" ] || { echo "join: scope regen HEAD"; bad=1; }
-  while IFS= read -r -d '' e; do
-    x="${e:0:2}"; p="${e:3}"; ok=0
-    [ "$x" = '??' ] && [ -n "${pre[$p]+1}" ] && continue
-    case "$p" in hooks/hooks.json|hooks/scripts/harness-integrity-gate.sh) echo "join: protected regen $p"; bad=1; continue ;; esac
-    if [ -f "$p" ] && [ ! -L "$p" ]; then
-      case "$x/$p" in
-        ?M/.claude/agent-memory/*|M?/.claude/agent-memory/*) ;;
-        ' M/.claude/'*|'M /.claude/'*|MM/.claude/*|' M/adapters/'*|'M /adapters/'*|MM/adapters/*) ok=1 ;;
-        '??/'*|'A /'*|AM/*) case "$p" in adapters/*|.claude/bin/*|.claude/hooks/*|.claude/agents/*|.claude/skills/*)
-          unignored "$p" && ok=1 ;; esac ;;
-      esac
-    fi
-    [ "$ok" = 1 ] && allow+=("$p") || { echo "join: scope regen $p"; bad=1; }
-  done < "$W/s"
-  return "$bad"
-}
-regen=none
-if [ -f bin/cli.js ]; then
-  declare -A pre=(); allow=(); ref="$(git symbolic-ref -q HEAD)"
-  listing "$W/s"; while IFS= read -r -d '' e; do [ "${e:0:2}" = '??' ] && pre["${e:3}"]=1; done < "$W/s"
-  node bin/cli.js --update --force-render >/dev/null 2>&1; rrc=$?
-  [ "$(git symbolic-ref -q HEAD)" = "$ref" ] || unmeasurable "regen switched branch"
-  listing "$W/s"
-  [ "$rrc" = 0 ] || { echo "join: unmeasurable regen failed"; regen_undo; exit 2; }
-  regen_check || { regen_undo; exit 1; }
-  git reset -q
-  [ "${#allow[@]}" = 0 ] || git --literal-pathspecs add -- "${allow[@]}" || unmeasurable "add failed regen"
-  if ! git diff --cached --quiet; then
-    git commit -q -m "chore(wave-join): regenerate derived copies" || unmeasurable "commit failed regen"
-    regen="$(git rev-parse --short HEAD)"
-  fi
-fi
-echo "join: regenerated $regen"
+echo "join: regen needed"
 for b in "${brs[@]}"; do
   wt="$(git worktree list --porcelain | awk -v b="refs/heads/$b" '/^worktree /{p=substr($0,10)} $0=="branch " b{print p}')"
   [ -n "$wt" ] && [ "$wt" != "$top" ] || continue
