@@ -441,5 +441,35 @@ ord="$(cd "$DO" && node "$IL" digest 2>&1 | grep -v '^totals:' | cut -d' ' -f1 |
 if [ "$ord" = '1-2 1-1 1-3 ' ]; then ok "(cfl-5) digest lists attempts newest first by ts, not by id"
 else bad "(cfl-5) digest lists attempts newest first by ts, not by id (got: $ord)"; fi
 
+cfs_run() { echo '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | CLAUDE_PROJECT_DIR="$1" env -u CLAUDE_PLUGIN_ROOT bash "$ROOT/hooks/scripts/session-start.sh" 2>"$2" | jq -r '.hookSpecificOutput.additionalContext // ""'; return "${PIPESTATUS[2]}"; }
+cfs_fix() { CF="$(mktemp -d "$T/cf.XXXX")"; mkdir -p "${CF:?}/.claude/improvement-ledger"; echo "{\"pluginVersion\":\"$1\"}" > "$CF/.claude/persona-config.json"; CE="$CF/err"; }
+
+cfs_fix 0.2.0
+oc="$(cfs_run "$CF" "$CE")"; rc=$?
+if [ "$rc" = 0 ] && grep -qF 'none -> 0.2.0' <<<"$oc" && ! grep -qF 'version-seen' "$CE"; then ok "(cfs-1) missing .version-seen: exit 0, none -> version, no stderr noise"
+else bad "(cfs-1) missing .version-seen: exit 0, none -> version, no stderr noise (rc=$rc err=$(head -c 200 "$CE"))"; fi
+
+cfs_fix '1.0 beta'
+o1="$(cfs_run "$CF" "$CE")"; o2="$(cfs_run "$CF" "$CE")"
+if grep -qF 'improvement-ledger:' <<<"$o1" && ! grep -qF 'improvement-ledger:' <<<"$o2"; then ok "(cfs-2) a version holding whitespace prompts once, then stays quiet"
+else bad "(cfs-2) a version holding whitespace prompts once, then stays quiet"; fi
+
+cfs_fix 0.2.0; mkdir "$CF/.claude/improvement-ledger/.version-seen"
+oc="$(cfs_run "$CF" "$CE")"; rc=$?
+if [ "$rc" = 0 ] && grep -qF 'changed none -> 0.2.0' <<<"$oc" && ! grep -qF 'version-seen' "$CE"; then ok "(cfs-3) .version-seen a directory: exit 0, line present, no stderr noise"
+else bad "(cfs-3) .version-seen a directory: exit 0, line present, no stderr noise (rc=$rc err=$(head -c 200 "$CE"))"; fi
+
+cfs_fix 0.2.0; echo 0.1.0 > "$CF/.claude/improvement-ledger/.version-seen"; chmod 444 "$CF/.claude/improvement-ledger/.version-seen"; chmod 555 "$CF/.claude/improvement-ledger"
+if [ "$(id -u)" = 0 ]; then ok "(cfs-4) skipped: running as root, directory mode is not enforced"; else
+oc="$(cfs_run "$CF" "$CE")"; rc=$?; seen="$(cat "$CF/.claude/improvement-ledger/.version-seen")"
+if [ "$rc" = 0 ] && grep -qF '0.1.0 -> 0.2.0' <<<"$oc" && [ "$seen" = 0.1.0 ] && ! grep -qF 'version-seen' "$CE"; then ok "(cfs-4) unwritable ledger dir: exit 0, line present, file unchanged, no stderr noise"
+else bad "(cfs-4) unwritable ledger dir: exit 0, line present, file unchanged, no stderr noise (rc=$rc seen=$seen err=$(head -c 200 "$CE"))"; fi; fi
+chmod 755 "$CF/.claude/improvement-ledger"
+
+cfs_fix 0.2.0; echo 'ts unit=u1 result=fail x' > "$CF/.claude/microworld-audit.log"; mkdir "$CF/.claude/.microworld-results-reported"
+cfs_run "$CF" "$CE" >/dev/null; rc=$?
+if [ "$rc" = 0 ] && ! grep -qF 'results-reported' "$CE"; then ok "(cfs-5) watermark a directory: exit 0, no stderr noise"
+else bad "(cfs-5) watermark a directory: exit 0, no stderr noise (rc=$rc err=$(head -c 200 "$CE"))"; fi
+
 [ "$failures" -gt 0 ] && exit 1
 exit 0

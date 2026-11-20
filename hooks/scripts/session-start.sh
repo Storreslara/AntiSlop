@@ -122,7 +122,7 @@ fi
 microworld_audit="${project_dir}/.claude/microworld-audit.log"
 microworld_watermark="${project_dir}/.claude/.microworld-results-reported"
 if [ -f "$microworld_audit" ]; then
-  total_lines=$(wc -l < "$microworld_audit" 2>/dev/null || echo 0)
+  total_lines=$(wc -l 2>/dev/null < "$microworld_audit" || echo 0)
   last_reported=0
   [ -f "$microworld_watermark" ] && last_reported="$(cat "$microworld_watermark" 2>/dev/null || echo 0)"
   case "$last_reported" in ''|*[!0-9]*) last_reported=0 ;; esac
@@ -131,7 +131,7 @@ if [ -f "$microworld_audit" ]; then
     broken="$(tail -n "+$((last_reported + 1))" "$microworld_audit" 2>/dev/null \
       | grep -v ' result=pass ' \
       | grep -o 'unit=[^ ]*' | cut -d= -f2 | paste -s -d' ' - || true)"
-    printf '%s\n' "$total_lines" > "$microworld_watermark" 2>/dev/null || true
+    printf '%s\n' "$total_lines" 2>/dev/null > "$microworld_watermark" || true
     if [ -n "$broken" ]; then
       context_parts+=("Microworld deferred result(s) not yet surfaced this session: bundle(s) broken - ${broken} (see .claude/microworld-audit.log)")
     fi
@@ -179,12 +179,13 @@ fi
 # Job 8: one-time prompt to rescore the improvement ledger after a plugin
 # version change. Never creates the ledger dir; any failure is ignored.
 il_dir="${dot}/improvement-ledger"
-if [ -d "$il_dir" ] && [ -n "$adapted_version" ]; then
-  il_seen="$(tr -d '[:space:]' < "${il_dir}/.version-seen" 2>/dev/null || true)"
+il_version="$(printf '%s' "$adapted_version" | tr -d '[:space:]')"
+if [ -d "$il_dir" ] && [ -n "$il_version" ]; then
+  il_seen="$(tr -d '[:space:]' 2>/dev/null < "${il_dir}/.version-seen" || true)"
   [ -n "$il_seen" ] || il_seen=none
-  if [ "$il_seen" != "$adapted_version" ]; then
-    context_parts+=("improvement-ledger: plugin version changed ${il_seen} -> ${adapted_version}; run /antislop:improvement-review to rescore and draft proposals")
-    printf '%s\n' "$adapted_version" > "${il_dir}/.version-seen" 2>/dev/null || true
+  if [ "$il_seen" != "$il_version" ]; then
+    context_parts+=("improvement-ledger: plugin version changed ${il_seen} -> ${il_version}; run /antislop:improvement-review to rescore and draft proposals")
+    printf '%s\n' "$il_version" 2>/dev/null > "${il_dir}/.version-seen" || true
   fi
 fi
 
