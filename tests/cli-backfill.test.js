@@ -3174,6 +3174,57 @@ check('deepMerge dedupes with primitives in arrays (SameValueZero equality appli
   });
 }
 
+// --- --overwrite reports a persona the new selection drops (cf-overwrite)
+{
+  const cfoCli = path.join(REPO_ROOT, 'bin', 'cli.js');
+  const cfoRun = (cwd, home, args) =>
+    spawnSync('node', [cfoCli].concat(args), { cwd, env: Object.assign({}, process.env, { HOME: home }), encoding: 'utf8' });
+  const cfoFixture = (fn) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-cfo-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-cfo-home-'));
+    try {
+      const g = spawnSync('git', ['init', '-q'], { cwd, encoding: 'utf8' });
+      assert.strictEqual(g.status, 0, g.stderr);
+      fn(cwd, home);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  };
+  const NOTE = /no longer selected/;
+
+  check('(cfo-1) --overwrite --yes over an improvement-optimizer install notes the dropped persona and keeps its file', () => {
+    cfoFixture((cwd, home) => {
+      const a = cfoRun(cwd, home, ['--personas=reviewer,improvement-optimizer']);
+      assert.strictEqual(a.status, 0, a.stdout + a.stderr);
+      const r = cfoRun(cwd, home, ['--overwrite', '--yes']);
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.ok(
+        r.stdout.includes('Note: improvement-optimizer is no longer selected; left .claude/agents/improvement-optimizer.md on disk (delete it to remove the persona).'),
+        r.stdout
+      );
+      assert.ok(fs.existsSync(path.join(cwd, '.claude', 'agents', 'improvement-optimizer.md')), 'file must stay');
+    });
+  });
+
+  check('(cfo-2) no note when --overwrite keeps the selection or --yes drops nothing', () => {
+    cfoFixture((cwd, home) => {
+      const a = cfoRun(cwd, home, ['--personas=reviewer,improvement-optimizer']);
+      assert.strictEqual(a.status, 0, a.stdout + a.stderr);
+      const r = cfoRun(cwd, home, ['--overwrite']);
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.ok(!NOTE.test(r.stdout), r.stdout);
+    });
+    cfoFixture((cwd, home) => {
+      const a = cfoRun(cwd, home, ['--yes']);
+      assert.strictEqual(a.status, 0, a.stdout + a.stderr);
+      const r = cfoRun(cwd, home, ['--overwrite', '--yes']);
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.ok(!NOTE.test(r.stdout), r.stdout);
+    });
+  });
+}
+
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);
   process.exit(1);

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Overwrite reports a dropped persona (cf-overwrite).** `bin/cli.js --overwrite` over an existing install prints `Note: <p> is no longer selected; left .claude/agents/<p>.md on disk (delete it to remove the persona).` for each optional persona or `researcher` that was in the prior `personaSelection`, is dropped by the new selection and still has its agent file; it deletes nothing. Pins `(cfo-1)` and `(cfo-2)` in `tests/cli-backfill.test.js`.
 - **Precheck keeps empty criterion fields (cf-precheck).** `bin/review-precheck.sh` `crit_items` joins its five fields with the unit separator `\037` and both readers and the `--criterion` awk split on it, so a criterion with no `stdout:` line is deferred as a long run and one with no `exit:` line reports `want=none`; `tests/review-precheck.test.sh` (cpc-1), (cpc-2) pin it.
 - **Plan size cap covers undated folders (cf-plancap).** `tests/plan-size-cap.test.sh` dates a contract in an undated plan folder by the commit that first added it and checks the 3072-byte cap from 2026-10-31 (or when no such commit exists); self-tests (f), (g), (h) pin it.
 - **Quiet session-start ledger and watermark access (cf-session).** `hooks/scripts/session-start.sh` silences the shell error when the microworld audit log, its watermark or `.version-seen` cannot be opened, and Job 8 strips whitespace from the version for the compare, the message and the write. The `cfs_run` test helper now returns the hook's exit status, not jq's.
