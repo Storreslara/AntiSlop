@@ -30,11 +30,11 @@ Plan `docs/plans/2026-11-20-crsi-cleanup.md`, unit `cc-overwrite`; no tracker is
    stdout: `4`
    (baseline: `2`)
    mutation: compare the raw selection → (cfo-3) FAIL.
-2. run: `bash docs/plans/crsi-cleanup/criteria/cc-cli-diff.sh c0fe7b5c`
+2. run: `bash docs/plans/crsi-cleanup/criteria/cc-cli-diff.sh 527e8ae6`
    exit: 0
    stdout: `diff: ok`
    (9 scenarios; exit codes, installed-tree md5s and non-`Note:` stdout identical)
-   mutation: delete the file after the note → `differs:` lines.
+   mutation: delete the file after the note → `differs:` for scenarios 3, 5, 7 (against 527e8ae6, the unit's parent).
 3. run: `grep -n -A6 'preserve every judgment-driven' bin/cli.js | grep -c 'existingPersonaConfig.personaSelection = personaSelection'; grep -c 'LEGACY_PERSONA_MAP = {' bin/cli.js; true`
    exit: 0
    stdout: `1` then `1`

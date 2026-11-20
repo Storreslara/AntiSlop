@@ -20,7 +20,7 @@ Close three small follow-ups with no behaviour change, except the one the owner 
 5. **cc-overwrite reuses the migration.** The note loop compares against `migrateLegacyPersonaTokens(prior)` without `logNote`, through the existing `LEGACY_PERSONA_MAP`. Probed: today `--overwrite --personas=reviewer` over `["planner","repo-historian","reviewer"]` prints no note. `researcher` already works (probed) and gains its pin `(cfo-4)`. `bin/cli.js` has no `.claude/` copy, so there is no mirror criterion.
 6. **Differential, as the cf-overwrite reviewer ran it.** `criteria/cc-cli-diff.sh <rev>` runs 9 install scenarios (fresh `--yes`, `--overwrite --yes`, opt-in drop, plain `--overwrite`, legacy with `--personas=` and plain, `researcher` drop, `--update`, adding `scribe`) on `<rev>` and on the working tree. Both sides run in the same path with a fresh `HOME`. It compares exit codes, md5s of the installed tree, and stdout without `Note:` lines.
 
-Assumptions: the build user is not root; `c0fe7b5c` (`bin/cli.js`) and `878bc48b` (`bin/review-precheck.sh`) are the pre-unit states of those files.
+Assumptions: the build user is not root; `878bc48b` is the pre-unit state of `bin/review-precheck.sh`. The differential compares against the unit's parent, `527e8ae6`, not the last `bin/cli.js` commit (`c0fe7b5c`): 20 other files changed in between, so an older revision makes every scenario differ (amended 2026-11-20 before review; found by the cc-overwrite writer).
 
 ## Units
 
@@ -34,7 +34,7 @@ Contract: `docs/plans/crsi-cleanup/contracts/cc-precheck.md` (2,973 bytes). Affe
 
 ### cc-overwrite (c), lane full (measured `reason=sensitive`)
 Contract: `docs/plans/crsi-cleanup/contracts/cc-overwrite.md` (2,909 bytes). Affected: `bin/cli.js`, `tests/cli-backfill.test.js`, `CHANGELOG.md`. Pins: `crsi-followups/criteria/cf-cli-pins.sh` (23 suites, escalation-retired in all three modes). The differential was checked read-only in a git-archive copy:
-- `diff: ok` against itself, and against c0fe7b5c~1, where only the notes differ
+- `diff: ok` against itself, and against c0fe7b5c~1, where only the notes differ (that copy held the rest of the tree at HEAD, which is why it missed the trap above)
 - `differs` against 14e3098e~1 (old reviewer body)
 - `diff: ok` with the intended fix applied, and the suite stays green
 - `differs` on scenarios 3, 5 and 7 when the note is followed by a file delete
