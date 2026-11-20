@@ -32,8 +32,9 @@
 #     every check, and never changes a verdict. A dispatch of a gatedAgents
 #     target (default lead-programmer) that the hook allows (exit 0: mode off,
 #     override, replay, warn, no check fired) also touches
-#     .claude/reviewed/.writer-dispatch-stamp for stop-gate.sh's marker check,
-#     from an EXIT trap; exit 2, a crash or a TERM, INT or HUP signal leaves it unchanged (fail closed).
+#     .claude/reviewed/.writer-dispatch-stamp for stop-gate.sh's marker check, and, when the prompt's
+#     first non-blank line is `Unit: <id>` (parsed as the lane record does), .writer-dispatch-stamp.<id>,
+#     both from one EXIT trap; exit 2, a crash or a TERM, INT or HUP signal leaves it unchanged (fail closed).
 #  1).claude/.dispatch-override sentinel -> honored only when its content
 #     starts with "override: " (logged, deleted, exit 0). An empty or
 #     reason-less sentinel is deleted but NOT honored, falling through to the
@@ -132,6 +133,16 @@ prompt="$(echo "$input" | jq -r '.tool_input.prompt // empty' 2>/dev/null || tru
 
 harness_arm_or_deny "$project_dir" ".claude" "$audit"
 [ -f "$config" ] || exit 0
+# The unit a prompt names: its first non-blank line, `Unit: <id>`; empty on any miss.
+prompt_unit() {
+  local line
+  while IFS= read -r line; do
+    if [ -n "${line//[[:space:]]/}" ]; then
+      [[ $line =~ ^Unit:[[:space:]]+([A-Za-z0-9][${UNIT_ID_CHARCLASS}]{0,63})[[:space:]]*$ ]] && echo "${BASH_REMATCH[1]}"
+      return 0
+    fi
+  done <<< "$prompt"
+}
 # Dispatch baseline (item 0a): placed before the mode read, so mode off, an
 # override and every check below still record. Every step is guarded; a
 # failure only means no record, never an aborted or changed verdict.
@@ -153,19 +164,17 @@ if [ -n "$bl_target" ] && [[ $bl_tu =~ ^[A-Za-z0-9_]{1,128}$ ]] \
     { mkdir -p "${project_dir}/.claude/reviewed" \
       && printf '%s tool_use_id=%s head=%s prompt=%s target=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         "$bl_tu" "$bl_head" "$bl_ph" "$bl_target" >> "${project_dir}/.claude/reviewed/dispatch-baseline.log"; } 2>/dev/null || true
-    # Lane record: unit from the first non-blank line, lane from .fail or the bookkeeping lane file.
-    bl_unit=none; bl_lane=none; bl_first=""
-    while IFS= read -r bl_line; do
-      if [ -n "${bl_line//[[:space:]]/}" ]; then bl_first="$bl_line"; break; fi
-    done <<< "$prompt"
-    if [[ $bl_first =~ ^Unit:[[:space:]]+([A-Za-z0-9][${UNIT_ID_CHARCLASS}]{0,63})[[:space:]]*$ ]]; then
-      bl_unit="${BASH_REMATCH[1]}"
+    # Lane record: lane from .fail or the bookkeeping lane file.
+    bl_unit="$(prompt_unit)"; bl_lane=none
+    if [ -n "$bl_unit" ]; then
       if [ -e "${project_dir}/.claude/reviewed/${bl_unit}.fail" ]; then
         bl_lane=full
       else
         bl_w="$(sed -n '1s/^lane: \([a-z]*\)\([^a-z].*\)\{0,1\}$/\1/p' "${project_dir}/.claude/bookkeeping/${bl_unit}.lane" 2>/dev/null || true)"
         case "$bl_w" in small|medium|full) bl_lane="$bl_w" ;; esac
       fi
+    else
+      bl_unit=none
     fi
     { printf '%s tool_use_id=%s prompt=%s unit=%s lane=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         "$bl_tu" "$bl_ph" "$bl_unit" "$bl_lane" >> "${project_dir}/.claude/reviewed/dispatch-lane.log"; } 2>/dev/null || true
@@ -174,11 +183,13 @@ fi
 # Writer-dispatch stamp: stop-gate.sh blocks a gated writer's stop when a verdict marker is newer.
 # Touched by the EXIT trap only on exit 0, so a blocked dispatch, a crash or a TERM/INT/HUP signal leaves it (fail closed).
 sg_stamp_due=0
+sg_unit="$(prompt_unit)"
 sg_exit() {
   local rc=$?
   if [ "$rc" = 0 ] && [ "$sg_stamp_due" = 1 ]; then
     { mkdir -p "${project_dir}/.claude/reviewed" \
-      && touch "${project_dir}/.claude/reviewed/.writer-dispatch-stamp"; } 2>/dev/null || true
+      && touch "${project_dir}/.claude/reviewed/.writer-dispatch-stamp" \
+      && { [ -z "$sg_unit" ] || touch "${project_dir}/.claude/reviewed/.writer-dispatch-stamp.${sg_unit}"; }; } 2>/dev/null || true
   fi
   exit "$rc"
 }

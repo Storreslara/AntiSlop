@@ -1624,6 +1624,15 @@ else
 fi
 
 echo
+echo "== tests/swarm-stamp.test.sh: the writer-dispatch stamp is per unit =="
+if bash tests/swarm-stamp.test.sh; then
+  echo "OK   tests/swarm-stamp.test.sh"
+else
+  echo "FAIL tests/swarm-stamp.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/swarm-route.test.sh: the route gate blocks only the dispatch's own unit =="
 if bash tests/swarm-route.test.sh; then
   echo "OK   tests/swarm-route.test.sh"

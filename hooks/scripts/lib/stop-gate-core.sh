@@ -32,7 +32,9 @@
 #     write it and log "small-lane d6-trip agent=<id> flag"; the flag line gains " unit=<writer_unit>"
 #     when set), then block, naming the file, when a
 #     *.pass, *.fail or *.blocked marker is newer than reviewed/.writer-dispatch-stamp (touched by
-#     dispatch-hygiene.sh at each allowed gated dispatch; no stamp, no check; small lane included). The flag
+#     dispatch-hygiene.sh at each allowed gated dispatch; no stamp, no check; small lane included); when
+#     writer_unit is set and reviewed/.writer-dispatch-stamp.<writer_unit> exists (touched at that unit's
+#     allowed dispatch), only reviewed/<writer_unit>.{pass,fail,blocked} newer than it trips. The flag
 #     comes first because the loop-guarded stop after a block is allowed without reaching this rule.
 #     It replaces whatever stands at the flag path (state_replace_pending_review); when nothing can be
 #     written there, block, naming the path.
@@ -108,9 +110,16 @@ sentinel="${dot}/wip-handoff.${agent_id}"
 stamp="${dot}/reviewed/.writer-dispatch-stamp"
 tripped=""
 if [ "$hook_event" = "SubagentStop" ] && [ -f "$stamp" ]; then
-  for marker in "${dot}"/reviewed/*.pass "${dot}"/reviewed/*.fail "${dot}"/reviewed/*.blocked; do
-    if [ "$marker" -nt "$stamp" ]; then tripped="$marker"; break; fi
-  done
+  unit_stamp="${dot}/reviewed/.writer-dispatch-stamp.${writer_unit:-}"
+  if [ -n "${writer_unit:-}" ] && [ -f "$unit_stamp" ]; then
+    for marker in "${dot}/reviewed/${writer_unit}".{pass,fail,blocked}; do
+      if [ "$marker" -nt "$unit_stamp" ]; then tripped="$marker"; break; fi
+    done
+  else
+    for marker in "${dot}"/reviewed/*.pass "${dot}"/reviewed/*.fail "${dot}"/reviewed/*.blocked; do
+      if [ "$marker" -nt "$stamp" ]; then tripped="$marker"; break; fi
+    done
+  fi
 fi
 if [ -n "$tripped" ] && state_wip_handoff_exists "$agent_id"; then
   state_delete_wip_handoff "$agent_id"
