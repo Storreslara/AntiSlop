@@ -10,12 +10,16 @@
 #    raw_agent_id, unsanitized; main_agent_name, the main-agent identity on a "Stop".
 #  - writer_lane (optional, read as ${writer_lane:-}): the stopping writer's dispatch-lane record lane,
 #    set only on an exact record match; only the Claude entry script sets it.
+#  - writer_unit, reviewer_unit (optional, read as ${writer_unit:-}, ${reviewer_unit:-}): the stopping
+#    writer's, or reviewer's, unit id from its dispatch record; empty on any miss, never "none"; only
+#    the Claude entry script sets them.
 #  - block() and allow(): every decision ends in one of them, because the loop guard is per port.
 #
 # Rules, in order:
 #  1) reviewGating.mode "off" -> allow.
 #  2) this project's reviewer's SubagentStop -> delete every pending-review flag, whatever the
-#     verdict, and allow.
+#     verdict, and allow; with reviewer_unit set, only flags carrying that unit (a line ending
+#     " unit=<id>") and flags carrying none.
 #  3) main Stop -> block while a flag's first line starts with none of "skip: <reason>", "defer: <reason>"
 #     or "review-dispatched: ". skip: is logged and deletes its flag; defer: is logged and keeps it;
 #     review-dispatched: keeps it, logs nothing. The block text names unit-bookkeeping.sh when present.
@@ -25,7 +29,8 @@
 #     wip-audit.log, not honoured, and rule 6 follows.
 #  6) a gated SubagentStop -> write the flag (when writer_lane is "small", write none and log
 #     "small-lane agent=<id> no-flag" to review-audit.log, unless the marker check trips: then
-#     write it and log "small-lane d6-trip agent=<id> flag"), then block, naming the file, when a
+#     write it and log "small-lane d6-trip agent=<id> flag"; the flag line gains " unit=<writer_unit>"
+#     when set), then block, naming the file, when a
 #     *.pass, *.fail or *.blocked marker is newer than reviewed/.writer-dispatch-stamp (touched by
 #     dispatch-hygiene.sh at each allowed gated dispatch; no stamp, no check; small lane included). The flag
 #     comes first because the loop-guarded stop after a block is allowed without reaching this rule.
@@ -44,7 +49,12 @@ identity_drift_log "$agent_type" "$hook_event" "$review_audit"
 if [ "$hook_event" = "SubagentStop" ] && [ "$(identity_persona_name "$agent_type")" = "reviewer" ]; then
   if persona_matches_grant "$agent_type" reviewer; then
     for flag in "${dot}"/.pending-review.*; do
-      [ -f "$flag" ] && state_delete_pending_review "${flag##*/.pending-review.}"
+      [ -f "$flag" ] || continue
+      if [ -n "${reviewer_unit:-}" ]; then
+        flag_unit="$(sed -n 's/^.* unit=\([^ ]*\)$/\1/p' "$flag" 2>/dev/null | head -n 1 || true)"
+        [ -z "$flag_unit" ] || [ "$flag_unit" = "$reviewer_unit" ] || continue
+      fi
+      state_delete_pending_review "${flag##*/.pending-review.}"
     done
     state_append_audit_log "review-audit.log" "$(utc) cleared-by=reviewer"
     allow
@@ -120,7 +130,7 @@ fi
 if [ "${writer_lane:-}" = "small" ] && [ -z "$tripped" ]; then
   state_append_audit_log "review-audit.log" "$(utc) small-lane agent=${agent_id} no-flag"
 else
-  state_replace_pending_review "$agent_id" "$(printf '%s agent=%s' "$(utc)" "$agent_id")" \
+  state_replace_pending_review "$agent_id" "$(printf '%s agent=%s%s' "$(utc)" "$agent_id" "${writer_unit:+ unit=$writer_unit}")" \
     || block "Could not write the pending-review flag ${dot_label}/.pending-review.${agent_id} (a directory or an unwritable path stands there). Report this to your dispatcher and wait."
   [ "${writer_lane:-}" != "small" ] || state_append_audit_log "review-audit.log" "$(utc) small-lane d6-trip agent=${agent_id} flag"
 fi

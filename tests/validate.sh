@@ -1615,6 +1615,15 @@ else
 fi
 
 echo
+echo "== tests/swarm-flags.test.sh: the pending-review flag names its unit =="
+if bash tests/swarm-flags.test.sh; then
+  echo "OK   tests/swarm-flags.test.sh"
+else
+  echo "FAIL tests/swarm-flags.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/plan-size-cap.test.sh: size caps on spec-master plans and contracts =="
 if bash tests/plan-size-cap.test.sh; then
   echo "OK   tests/plan-size-cap.test.sh"

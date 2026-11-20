@@ -31,7 +31,7 @@ make_repo() {
 # T1 - basic tally + baseline filtering: one wip-sentinel line before the
 # baseline commit's date (excluded) and one after (counted); one defer: and
 # one skip: after the baseline. The skip: reason is REAL free text (as
-# stop-gate-core.sh:460 actually writes it - no structured unit-id field),
+# the stop gate actually writes it - no structured unit-id field),
 # naming no unit that carries a marker anywhere.
 dir="$(make_repo t1)"
 sha="$(git -C "$dir" rev-parse HEAD)"

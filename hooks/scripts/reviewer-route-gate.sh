@@ -79,6 +79,32 @@ hook_event_label="reviewer-route-gate"
 dispatch_name="$(echo "$input" | jq -r '.tool_input.name // empty' 2>/dev/null || true)"
 prompt="$(echo "$input" | jq -r '.tool_input.prompt // empty' 2>/dev/null || true)"
 
+# Review-dispatch record for the stop gate: logged on exit 0 only, for a reviewer dispatch whose first
+# non-blank line is `Unit: <id>`.
+rd_unit=""
+if persona_matches_gate "$target_type" "reviewer"; then
+  rd_first=""
+  while IFS= read -r rd_line; do
+    if [ -n "${rd_line//[[:space:]]/}" ]; then rd_first="$rd_line"; break; fi
+  done <<< "$prompt"
+  if [[ $rd_first =~ ^Unit:[[:space:]]+([A-Za-z0-9][${UNIT_ID_CHARCLASS}]{0,63})[[:space:]]*$ ]]; then
+    rd_unit="${BASH_REMATCH[1]}"
+  fi
+fi
+rd_exit() {
+  local rc=$? rd_tu rd_ph
+  if [ "$rc" = 0 ] && [ -n "$rd_unit" ]; then
+    rd_tu="$(echo "$input" | jq -r '.tool_use_id // empty' 2>/dev/null || true)"
+    rd_ph="$(printf '%s' "$prompt" | _portable_sha256 - 2>/dev/null | cut -d' ' -f1 || true)"
+    if [[ $rd_tu =~ ^[A-Za-z0-9_]{1,128}$ ]] && [[ $rd_ph =~ ^[0-9a-f]{64}$ ]]; then
+      { mkdir -p "${dot}/reviewed" \
+        && printf '%s tool_use_id=%s prompt=%s unit=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          "$rd_tu" "$rd_ph" "$rd_unit" >> "${dot}/reviewed/review-dispatch.log"; } 2>/dev/null || true
+    fi
+  fi
+}
+trap rd_exit EXIT
+
 lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib"
 source "${lib_dir}/audit-log.sh"
 source "${lib_dir}/reviewer-route-gate-core.sh"
