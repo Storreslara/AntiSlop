@@ -87,3 +87,27 @@ appends one `{ts, unit, verdict, classes, tier}` line to
 still writes no marker, so the 2-FAIL cap, the ratchet and `fail-count.sh`
 never see it. Under `enforce` or an absent key the command exits 0 and writes
 nothing. The decision recorded above is otherwise unchanged.
+
+## Amendment (2026-11-19): corrected armed and inert lists
+
+The Decision section's armed and inert lists were checked against the code on 2026-11-19. The decision itself is unchanged. This amendment corrects two lists, and the lines above stay as first written.
+
+Inert under `off`, corrected:
+
+- The stop gate allows at once under `off` (`hooks/scripts/lib/stop-gate-core.sh:38`), so every stop-gate rule is inert, not only the pending-review flag check. Its test and lint run was removed earlier, in 0.32.0 (ADR-0044), so it is not an armed check and the list above was wrong to name it.
+- The review-join stamp is retired (ADR-0044). No hook writes `.claude/.review-join.<unit-id>`, and the stop gate reads none. The "review-join verdict check in `stop-gate.sh`" named above therefore does not exist. The pending-review flag check lives in `hooks/scripts/lib/stop-gate-core.sh`, which `stop-gate.sh` sources.
+- The inert "unit stamping" in `reviewer-route-gate.sh` is the pending-flag block (`hooks/scripts/lib/reviewer-route-gate-core.sh:35`) and the `review-dispatched:` marking (`:90`). Both are behind the `off` check.
+- `task-gate.sh` exits 0 under `off` (`hooks/scripts/task-gate.sh:36`).
+- `human-decision-gate.sh` is inert for another reason. It has been a stub that always allows since 0.32.0.
+
+Still armed under `off`, complete as checked on 2026-11-19:
+
+- `protected-paths.sh` (PreToolUse on Write and Edit)
+- `reviewed-path-gate.sh` (PreToolUse on Write, Edit and Bash)
+- `harness-integrity-gate.sh` (PreToolUse on Write, Edit and Bash, and PostToolUse on Write and Edit)
+- config-drift detection in `bin/harness-integrity.sh`, which compares `reviewGating.mode` with its committed value
+- the reviewer-dispatch identity and privileged-name guards in `reviewer-route-gate.sh`, which sit outside the `off` check
+- `dispatch-hygiene.sh`, every check except the H3 marker check (`hooks/scripts/dispatch-hygiene.sh:397`)
+- `writer-scope-gate.sh` (SubagentStop for the writing personas; Claude only)
+
+Non-blocking under both modes: `lint-on-edit.sh`, `microworld-rerun.sh` and `graph-update.sh` (PostToolUse, never exit 2), and `session-start.sh` (one context line, with its mode check at line 58).

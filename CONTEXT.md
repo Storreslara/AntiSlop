@@ -242,6 +242,15 @@ Amended (0.32.0): `stop-gate.sh` exits at once under `off` and runs no test+lint
   from the [[advisory-reviewer axis]] (a *second* reviewer that owns no
   verdict). _Avoid_: "advisory reviewer" for this meaning.
 
+**advisory outcome record**:
+(plan 2026-11-19-crsi-memory, D9; unit il-advisory) — the line that
+  `improvement-ledger.js advisory` appends to `advisory-outcomes.jsonl`
+  when the reviewer gives a verdict under [[review gating off]]:
+  `{ts, unit, verdict, classes, tier}`, class labels only. It is the ledger
+  line; the [[advisory verdict]] is the reviewer's message. It is written
+  under `off` only, and no marker is written with it. _Avoid_: "advisory
+  verdict" for the ledger line; "advisory marker" (no marker exists).
+
 **unit-exclusivity axis**:
 (unit item10-1, 2026-09-26) — the invariant that at most one **unit** is
   ever mid-review; see [[The Writer/Reviewer split]]. Enforced by
@@ -1794,3 +1803,95 @@ Retired (0.32.0): the channel is gone and `human-decision-gate.sh` is a stub tha
 
 **model policy**:
 (unit abt-u18, 2026-10-16) — `uniform` (the bare agent and every persona on the same model, which isolates the process effect) or `shipped` (AntiSlop's own per-persona routing and escalation ladder, which answers the product cost question).
+
+**improvement ledger**:
+(plan 2026-11-19-crsi-memory, D2; unit il-ledger) — the per-project store of
+  the persona system's own improvement signals, kept under
+  `.claude/improvement-ledger/` and gitignored. It holds `ledger.json`
+  (problems and attempts), `signals.jsonl` (one [[signals snapshot]] per
+  `collect` run), `advisory-outcomes.jsonl`, `gate-fp.jsonl`,
+  `proposals/<id>.patch` and `.version-seen`. Every write goes through
+  `bin/improvement-ledger.js`. It stores counts, rates and the owner's
+  decisions, never defect or prompt text. _Avoid_: "universal memory" (the
+  name the plan rejected), "learnings store".
+
+**persona-system edit**:
+(plan 2026-11-19-crsi-memory, D1; unit il-ledger) — a proposed change to a
+  file that defines the persona system: an agent definition, a protocol
+  template, a skill, a command, a hook script or a `bin/` script. Use this
+  term, not "harness edit", because **Harness** names Claude Code itself.
+  _Avoid_: "harness edit", "harness change".
+
+**problem entry** / **attempt**:
+(plan 2026-11-19-crsi-memory, D1; unit il-ledger) — a **problem entry** is a
+  root-cause record in `ledger.json`, shaped `{id, name, attempts[]}`. An
+  **attempt** is one [[persona-system edit]] proposed under a problem. A
+  ledger-level `aliases` map sends alternative names to ids, and opening a
+  problem under an identical name merges into the existing entry. _Avoid_:
+  "fix round" (an implementer's re-dispatch after a FAIL, not a proposal).
+
+**escaped defect**:
+(plan 2026-11-19-crsi-memory, D4; unit il-collect) — a commit whose subject
+  matches `fix(<unit-id>)` and whose committer date is later than that unit's
+  PASS timestamp. A unit whose commits do not follow the `type(<unit-id>)`
+  subject convention is left uncounted, so the count is a floor, not a zero.
+  It feeds the `escaped_rate` metric and the [[held-out surface]] rule.
+  _Avoid_: "defect count" for this measure.
+
+**held-out surface**:
+(plan 2026-11-19-crsi-memory, D6; unit il-propose) — a file whose
+  [[persona-system edit]] needs a held-out check: `agents/reviewer.md`,
+  `bin/review-precheck.sh`, `hooks/scripts/reviewer-tier.sh`,
+  `bin/unit-size.sh`, every file under `hooks/`, and
+  `templates/persona-protocol*.md`. An attempt on one cannot reach `worked`
+  unless `escaped_rate` did not rise and any recorded held-out replay passed.
+  A rise in `escaped_rate` forces `worse`.
+
+**surface class**:
+(plan 2026-11-19-crsi-memory, D7; unit il-propose) — the class `propose`
+  gives each target path, first match wins: `tighten-only` (the precheck,
+  tier, size, ladder and contract-guard scripts, and the persona-config
+  schema), `open` (agent definitions, protocol templates, the protocol digest,
+  skills and commands) or `closed` (everything else, including other `hooks/`
+  files). A `closed` target is refused. A loosening edit to a `tighten-only`
+  surface is refused unless the owner lists it under
+  `improvementLedger.openSurfaces`. The `open` class is not that setting.
+  _Avoid_: "open surface" for the class.
+
+**proposal-only**:
+(plan 2026-11-19-crsi-memory, D8; unit il-optimizer) — the rule that the
+  [[improvement-optimizer]] and the ledger draft a [[persona-system edit]] as
+  text or a patch file and never apply one. The optimizer's
+  `tools: Read, Grep, Glob` line and absent `memory:` field enforce it, and
+  `improvement-ledger.js` runs `git apply` only with `--check`. The owner
+  applies an approved patch by hand. _Avoid_: "auto-apply", "self-applying".
+
+**opt-in persona**:
+(plan 2026-11-19-crsi-memory, D8; unit il-optimizer) — a persona that a bare
+  `--yes` install skips. A project gets it only by naming it
+  (`--personas=<name>`) or answering yes at its own prompt, whose default is
+  no. The plugin may still list the persona for any project; that does not
+  install it here. Today the only one is [[improvement-optimizer]].
+
+**signals snapshot**:
+(plan 2026-11-19-crsi-memory, D4; unit il-collect) — one counts-only JSON line
+  that `collect` appends to `signals.jsonl`: `ts`, `plugin_version`,
+  `gating_mode`, one row per unit (id, first-marker time, FAIL blocks, fail
+  classes, tier, refutation counts, `escaped`, and `source: "advisory"` on rows
+  built from advisory records) and the totals.
+
+**outcome verdict**:
+(plan 2026-11-19-crsi-memory, D5; unit il-rescore) — the result of checking an
+  attempt against its recorded prediction (`metric:direction:window`, window
+  default 10 units). The values are `worked`, `no_change` (the change from
+  baseline is under 10% of the baseline value), `worse`, and `inconclusive`
+  (fewer units than the window after the edit was applied). A held-out rule
+  can force `worse`.
+
+**improvement-optimizer**:
+(plan 2026-11-19-crsi-memory, D8; unit il-optimizer) — the opt-in
+  [[opt-in persona]] in `agents/improvement-optimizer.md`: `model: sonnet`,
+  `tools: Read, Grep, Glob`, no `memory:` field, slim protocol tier. It reads
+  the ledger digest that `/antislop:improvement-review` prints and returns
+  candidate [[persona-system edit]]s as text. It cannot write or run, so it is
+  [[proposal-only]]; the owner decides each proposal.

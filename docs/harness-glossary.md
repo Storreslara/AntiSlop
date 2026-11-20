@@ -3617,3 +3617,14 @@ _Avoid_: portability rules, bash 3.2 rules
 
 **small repo**:
 (plan 2026-11-02-lean-pipeline-2, unit l2-bkhdr) — a repository for which `bash .claude/bin/unit-bookkeeping.sh repo` prints `repo: small files=<n> lines=<n>`. It counts the tracked files outside `.claude` and `docs/plans`; the repo is small when there are 10 files or fewer, or fewer than 1,000 lines in all, and large otherwise; any count it cannot make prints `repo: large files=0 lines=0` (`bin/unit-bookkeeping.sh:224-241`). In the medium lane the orchestrator skips the explorer on `repo: small` (`agents/orchestrator.md:63-65`). Distinct from the `small` lane, which `bin/unit-size.sh` assigns to a unit, not to a repository.
+
+**gate ledger entry**:
+(plan 2026-11-19-crsi-memory, D10; unit il-gates) — one row of the constant
+  gate table in `bin/improvement-ledger.js`, one per distinct
+  `hooks/scripts/*.sh` command registered in `hooks/hooks.json` (13 at
+  2026-11-19). Each row holds the gate's rationale, should-catch and log
+  source. Its `caught` count is the number of log lines
+  `<ts> denied|grant-denied hook=<gate>`; it is `null` (unmeasured), never
+  `0`, when no log line names the gate. False positives are recorded only
+  when the owner runs `gate-fp <gate> <ref> --reason`. _Avoid_: "gate row",
+  "gate score".
