@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-8), each in a throwaway repo.
+# wave-join.sh (sp-join): (wj-1) to (wj-11), each in a throwaway repo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -94,6 +94,28 @@ newrepo; branch b1 a.txt=one
 git worktree add -q "$T0/wt$n" b1; echo dirty > "$T0/wt$n/untracked.txt"
 run "$base" c/u1.md:b1
 want "(wj-8) dirty worktree kept" 0 'join: kept b1'
+
+newrepo; git checkout -q -b b1 "$base"; git mv hooks/hooks.json .claude/hooks.json; git commit -qm b1; git checkout -q main
+git checkout -q -b b2 "$base"; git mv other.txt .claude/o.txt; git commit -qm b2; git checkout -q main
+printf -- '- `hooks/hooks.json`\n' >> c/u1.md; git commit -qam c1; base2="$(git rev-parse HEAD)"
+git rebase -q --onto "$base2" "$base" b1 && git rebase -q --onto "$base2" "$base" b2 && git checkout -q main
+run "$base2" c/u1.md:b1 c/u2.md:b2
+want "(wj-9) renamed protected" 1 'join: protected u1 hooks/hooks.json'
+has "(wj-9) renamed unlisted" '^join: scope u2 other.txt$'
+[ "$(git rev-parse HEAD)" = "$base2" ] && ok "(wj-9) nothing merged" || bad "(wj-9) merged"
+
+newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"
+branch b1 shared.txt=s1; branch b2 shared.txt=s2
+echo m1 > .claude/agent-memory/m.md
+run "$base" c/u1.md:b1 c/u2.md:b2
+want "(wj-10) conflict" 1 'join: conflict u2 shared.txt'
+[ "$(cat .claude/agent-memory/m.md)" = m1 ] && [ "$(cat shared.txt)" = s1 ] && ok "(wj-10) memory edit survives" || bad "(wj-10) memory: $(cat .claude/agent-memory/m.md)"
+
+newrepo; branch b1 a.txt=one
+printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit
+run "$base" c/u1.md:b1
+want "(wj-11) commit failed" 2 'join: unmeasurable commit failed u1'
+grep -q 'join: done' <<<"$out" && bad "(wj-11) done printed" || ok "(wj-11) no done"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0

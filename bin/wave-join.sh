@@ -30,20 +30,21 @@ for i in "${!ids[@]}"; do
   while IFS= read -r p; do
     case "$p" in .claude/*) continue ;; hooks/hooks.json|hooks/scripts/harness-integrity-gate.sh) echo "join: protected $u $p"; bad=1; continue ;; esac
     us_listed "$p" "$W/e.$i" || { echo "join: scope $u $p"; bad=1; }
-  done < <(git diff --name-only "$baseline" "$b")
+  done < <(git diff --no-renames --name-only "$baseline" "$b")
 done
 [ "$bad" = 0 ] || exit 1
 last="$(git rev-parse HEAD)"
+git diff --binary HEAD -- .claude/agent-memory > "$W/mem"
 for i in "${!ids[@]}"; do
   u="${ids[$i]}"; b="${brs[$i]}"
-  git diff --binary "$baseline" "$b" -- . ':!.claude' > "$W/p"
+  git diff --no-renames --binary "$baseline" "$b" -- . ':!.claude' > "$W/p"
   if [ -s "$W/p" ] && ! git apply --3way --index < "$W/p" >/dev/null 2>&1; then
     git diff --name-only --diff-filter=U > "$W/u"
-    [ -s "$W/u" ] || git diff --name-only "$baseline" "$b" -- . ':!.claude' > "$W/u"
+    [ -s "$W/u" ] || git diff --no-renames --name-only "$baseline" "$b" -- . ':!.claude' > "$W/u"
     while IFS= read -r p; do echo "join: conflict $u $p"; done < "$W/u"
-    git reset -q --hard "$last"; exit 1
+    git reset -q --hard "$last"; [ ! -s "$W/mem" ] || git apply "$W/mem"; exit 1
   fi
-  git commit -q --allow-empty -m "chore(wave-join): $b ($u)"
+  git commit -q --allow-empty -m "chore(wave-join): $b ($u)" || unmeasurable "commit failed $u"
   last="$(git rev-parse HEAD)"; echo "join: merged $u $(git rev-parse --short "$last")"
 done
 regen=none
@@ -51,7 +52,8 @@ if [ -f bin/cli.js ]; then
   node bin/cli.js --update --force-render >/dev/null 2>&1
   git add -A -- . ':!.claude/agent-memory'
   if ! git diff --cached --quiet; then
-    git commit -q -m "chore(wave-join): regenerate derived copies"; regen="$(git rev-parse --short HEAD)"
+    git commit -q -m "chore(wave-join): regenerate derived copies" || unmeasurable "commit failed regen"
+    regen="$(git rev-parse --short HEAD)"
   fi
 fi
 echo "join: regenerated $regen"
