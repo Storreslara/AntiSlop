@@ -94,3 +94,28 @@ Round 1 and round 2 were relayed by the orchestrator. The owner chose the recomm
   first (wall time down, tokens at most 1.2x sequential).
 - Q7 mode: subagent-orchestrator only; agent-teams gets the shared gate fixes.
 - Q8 spike: yes, read-only, first.
+
+## Question round 3 (2026-11-20)
+
+Relayed by the orchestrator (AskUserQuestion; `.claude/orchestrator-rulings.log`, unit=swarm-parallel item7). The owner
+chose the recommended option on all five:
+- Q1 derived copies at rebase: the join step regenerates the `.claude/` shipped copies and the
+  `.claude/persona-config.json` file hashes with the update command after merging; they never count as a proof failure
+  or a rebase conflict (Decision 9).
+- Q2 rebase conflict: the orchestrator sends the conflicted unit to the reviewer with the conflict line; the reviewer
+  returns the FAIL; only the reviewer writes FAIL records (Decision 9, U7).
+- Q3 S0 metric: the prediction (wall time down, tokens at most 1.2x sequential) is stored as text; the outcome is
+  measured with the A/B harness ratios `R_wall` and `R_tokens`; no ledger data-shape change (Decision 10).
+- Q4 test-read: a test reads a file when it holds the file's full path or its basename, as written (U4, sp-proof).
+- Q5 streams: `bin/wave-proof.sh` prints its verdict line on stdout, because `review-precheck.sh` discards stderr
+  (`bin/review-precheck.sh:102`); every swarm contract's criteria read the stream the script writes (Decision 6).
+
+**F17. Ledger CLI and S0 (2026-11-20).** No shipped command stores a free-text prediction without a patch: `propose`
+needs a patch passing `git apply --check`, takes only `fail_rate`, `cap_hit_rate`, `refuted_rate` or `escaped_rate`, and
+refuses `hooks/` targets as closed (`bin/improvement-ledger.js:283-286,308,335-348`); `open-problem` stores a name of at
+most 200 bytes. The ledger file is gitignored (`.gitignore:41`). Open Question 1 in the plan.
+
+**F18. A contract criterion that could never pass (2026-11-20).** `tests/escalation-retired.test.sh` takes a mode
+(`prose|code-hdg|code-bin`) and exits 2 without one; sp-proof criterion 5 and sp-specwaves criterion 3 called it bare.
+Both now run the three modes.
+

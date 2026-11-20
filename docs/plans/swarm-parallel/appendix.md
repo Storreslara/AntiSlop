@@ -27,6 +27,13 @@ Plan: `docs/plans/2026-11-19-swarm-parallel.md`. Findings and owner answers: `fi
 - 2026-11-19 Technical constraints & tradeoffs: Q How is independence proven? → A: write sets, test readers, ordering edges; release files and registries go to the join (owner, Q3)
 - 2026-11-19 Terminology consistency: Q Is "swarm" the agent-teams gear? → A (self-resolved): no; a swarm is the lead-programmers of one wave in flight; "wave" gets a new meaning distinct from `CONTEXT.md:543` (Decision 1, coordinator instruction)
 - 2026-11-19 Completion / acceptance signals: Q What ends the plan? → A (self-resolved): U8 passes; the S0 prediction is judged over the first 10 wave units after landing (Decision 10)
+- 2026-11-20 Technical constraints & tradeoffs: Q How are derived copies treated at rebase? → A: the join step regenerates the `.claude/` shipped copies and `persona-config.json` file hashes after merging; never a proof failure or rebase conflict (owner, round 3 Q1; Decision 9)
+- 2026-11-20 Edge cases / failure handling: Q How does a rebase conflict become a counted FAIL? → A: the orchestrator sends the conflicted unit to the reviewer with the conflict line; the reviewer returns the FAIL; only the reviewer writes FAIL records (owner, round 3 Q2; Decision 9)
+- 2026-11-20 Completion / acceptance signals: Q Which metric judges the S0 prediction? → A: stored as text; measured with the A/B harness `R_wall` and `R_tokens`; no ledger data-shape change (owner, round 3 Q3; Decision 10)
+- 2026-11-20 Domain entities / data model: Q When does a test read a file, for the wave proof? → A: when it holds the file's full path or its basename, as written (owner, round 3 Q4; U4, sp-proof)
+- 2026-11-20 Technical constraints & tradeoffs: Q Which stream do the wave-proof criteria read? → A: stdout; `bin/wave-proof.sh` prints every `proof:` line there, and each contract's criteria read the stream the script writes (owner, round 3 Q5; Decision 6)
+- 2026-11-20 External dependencies & integrations: Q Does the plan wait for crsi-followups? → A: yes; built after every crsi-followups unit passes; no crsi-followups contract was committed at this revision, so the dependency is plan text only (coordinator instruction; Build precondition)
+- 2026-11-20 External dependencies & integrations: Q Can S0 store a free-text prediction with a shipped ledger command? → A (self-resolved): no; `propose` needs a patch and refuses `hooks/` targets, `open-problem` stores only a name; how to store it is Open Question 1
 
 ## Constitution check (.claude/constitution.md v1.2.0)
 - P1 "Verify, don't assume": satisfied — U0a/U0b measure worktree hook behaviour before U6/U7 are contracted (Decision 7).
@@ -42,10 +49,10 @@ Plan: `docs/plans/2026-11-19-swarm-parallel.md`. Findings and owner answers: `fi
 - CHK4: Is G4 (per-unit writer stamp) mapped? — PASS (U3 AC1)
 - CHK5: Is G5 (wave proof) mapped, including test readers? — PASS (U4 AC1 (wp-7) mutation, AC3)
 - CHK6: Is G6 (spec-master waves) mapped? — PASS (U5 AC1)
-- CHK7: Is the treatment of derived copies at rebase defined? — FAIL (missing) — converted to Open Question 1
-- CHK8: Is it defined how a merge conflict becomes a FAIL the cap counts? — FAIL (missing) — converted to Open Question 2
+- CHK7: Is the treatment of derived copies at rebase defined? — FAIL (missing) — converted to Open Question 1; answered 2026-11-20, revised in place (Decision 9)
+- CHK8: Is it defined how a merge conflict becomes a FAIL the cap counts? — FAIL (missing) — converted to Open Question 2; answered 2026-11-20, revised in place (Decision 9, U7)
 - CHK9: Are G7 and G8 (U6, U7) criteria exact? — FAIL (ambiguous) — revised in place: Decision 6 defers those contracts until after U0b, and each must pin exact counts before dispatch; the plan gives the cases each must contain
-- CHK10: Is the ledger metric for the prediction defined? — FAIL (missing) — converted to Open Question 3
+- CHK10: Is the ledger metric for the prediction defined? — FAIL (missing) — converted to Open Question 3; answered 2026-11-20, revised in place (Decision 10)
 - CHK11: Is G9 mapped? — PASS (S0 AC, U8 AC)
 - CHK12: Do Decision 2 and the D1 manifest agree that flag files stay agent-keyed? — PASS
 - CHK13: Do Decision 3 and U1-U3 agree that adapter ports keep today's behaviour? — PASS
@@ -55,6 +62,10 @@ Plan: `docs/plans/2026-11-19-swarm-parallel.md`. Findings and owner answers: `fi
 - CHK17: Do Decision 8 and the Units agree that no unit here is wave-eligible? — PASS (U1-U3 share `stop-gate-core.sh`; U4-U8 each depend on an earlier unit)
 - CHK18: Does U1 AC2 (`tests/stop-gate.test.sh`) still fail under its own mutation, given unit 262's recorded class host? — PASS (non-targeted regression gate; vacuity is covered by the targeted (sw-n) cases above `failures > 0`)
 - CHK19: Does the fail-open path in U1 clear every flag, unlike gate-audit-step3's bounded clear that cleared none? — PASS (U1: unresolved reviewer unit deletes every flag; the contract adds a case for it)
+- CHK20 (2026-11-20): Does a shipped ledger command store S0's prediction as text, as Decision 10 requires? — FAIL (missing) — converted to Open Question 1 (current list)
+- CHK21 (2026-11-20): Does each criterion that reads `bin/wave-proof.sh` output read the stream the script writes? — FAIL (missing) — revised in place: sp-proof Objective and U4 put every `proof:` line on stdout; sp-specwaves criterion 2 reads only the exit code; the other contracts read test suites through `2>&1`
+- CHK22 (2026-11-20): Can sp-proof criterion 5 and sp-specwaves criterion 3 pass? — FAIL (conflicting) — revised in place: both ran `tests/escalation-retired.test.sh` with no mode, which exits 2 (usage) every time; both now run it in `prose`, `code-hdg` and `code-bin`; measured exit 0, stdout empty at this revision
+- CHK23 (2026-11-20): Do the Build precondition and the contracts agree on crsi-followups? — PASS (plan text only; no contract names a crsi-followups unit, none was committed)
 
 Replay source: `docs/audits/unit-outcomes/2026-10-06.jsonl`; one representative unit is cited per hook criterion, as crsi-memory did (its ranges are coarse).
 
