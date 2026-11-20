@@ -268,4 +268,14 @@ for f in templates/persona-protocol.md .claude/persona-protocol.md .claude/agent
   n='It re-runs the checks with a script too: it runs `.claude/bin/review-precheck.sh` itself, treats each failure line as a FAIL ground, and re-runs by hand only what the script defers or cannot decide.'
   flat "$ROOT/$f" | grep -qF -- "$n" && ok "(j) $f: protocol rule" || bad "(j) $f missing the protocol rule"
 done
+# (cpc) crit_items fields are split on \037, so an empty stdout: or exit: field stays empty (cf-precheck).
+CP="$(mktemp -d)"; cd "${CP:?}" && git init -q . && mkdir -p docs
+printf 'Unit: u\n\n## Affected files\n- `a.txt`\n\n## Acceptance criteria\n1. run: `bash -c true` (Bash tool timeout 600000 ms)\n   exit: 0\n2. run: `bash -c true`\n   stdout: empty\n' > docs/c.md
+echo a > a.txt && g add . && g commit -qm base && CPB="$(git rev-parse HEAD)"
+cpo="$(bash "$PC" u "$CPB" --contract docs/c.md 2>/dev/null)"
+printf '%s\n' "$cpo" | grep -qxF 'criterion 1: deferred long' && ok "(cpc-1) no stdout: line, long run is deferred" || bad "(cpc-1) got: $(printf '%s\n' "$cpo" | grep '^criterion 1')"
+cpo="$(bash "$PC" u "$CPB" --contract docs/c.md --criterion 2 2>/dev/null)"
+[ "$cpo" = 'criterion 2: fail exit=0 want=none' ] && ok "(cpc-2) no exit: line leaves exit empty" || bad "(cpc-2) got: $cpo"
+cd "$T"; rm -rf "${CP:?}"
+
 exit "$fail"

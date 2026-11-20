@@ -77,9 +77,9 @@ if [ -n "$contract" ]; then
 fi
 
 # --criterion <n>: run that one criterion only, print its line, write nothing.
-crit_items() { # prints one tab-separated line per criterion: n, cmd, exit, stdout-spec, long
+crit_items() { # prints one line per criterion, fields joined by the unit separator \037: n, cmd, exit, stdout-spec, long
   us_section "$1" "Acceptance criteria" | awk '
-    function flush() { if (n != "") printf "%s\t%s\t%s\t%s\t%s\n", n, cmd, ex, so, lg; n=""; cmd=""; ex=""; so=""; lg=0 }
+    function flush() { if (n != "") printf "%s\037%s\037%s\037%s\037%s\n", n, cmd, ex, so, lg; n=""; cmd=""; ex=""; so=""; lg=0 }
     /^[0-9]+\. run: `/ { flush(); n=$1; sub(/\.$/, "", n); s=$0; sub(/^[0-9]+\. run: `/, "", s)
       lg = (s ~ /\(Bash tool timeout/); i=length(s); while (i > 0 && substr(s, i, 1) != "`") i--; cmd=substr(s, 1, i-1); next }
     /^[[:space:]]+exit: / { ex=$0; sub(/^[[:space:]]+exit: /, "", ex); next }
@@ -105,8 +105,8 @@ run_one() { # n cmd exit spec -> one criterion line, sets rc 1 on fail, 3 on jud
   if ! [[ "$want" =~ ^[0-9]+$ ]] || [ "$rc" != "$want" ]; then echo "criterion $n: fail exit=$rc want=${want:-none}"; return 1; fi
   # "`A` then `B`" (tg-u1): two or more backticked parts are one expected stdout of several lines. The parts
   # lose their backticks, are joined by newlines and compared exactly with the output less ONE trailing
-  # newline, so an extra blank line fails (cos-u2). Any run of spaces may surround then; a tab cannot reach
-  # here, because crit_items hands the spec over as a tab-separated field. A part holds no backtick, so a
+  # newline, so an extra blank line fails (cos-u2). Any run of spaces may surround then; a \037 cannot reach
+  # here, because crit_items hands the spec over as a \037-separated field. A part holds no backtick, so a
   # literal that only contains the word then, or text after the last part, keeps its old reading.
   local multi='^`[^`]*`( +then +`[^`]*`)+$' part='^ *(then +)?`([^`]*)`(.*)$'
   if [[ "$spec" =~ $multi ]]; then
@@ -126,9 +126,9 @@ run_one() { # n cmd exit spec -> one criterion line, sets rc 1 on fail, 3 on jud
 }
 if [ -n "$only" ]; then
   [ -n "$cfile" ] || usage
-  line="$(crit_items "$cfile" | awk -F'\t' -v n="$only" '$1 == n')"
+  line="$(crit_items "$cfile" | awk -F'\037' -v n="$only" '$1 == n')"
   [ -n "$line" ] || { echo "review-precheck: no criterion $only" >&2; exit 2; }
-  IFS=$'\t' read -r n cmd want spec lg <<< "$line"
+  IFS=$'\037' read -r n cmd want spec lg <<< "$line"
   run_one "$n" "$cmd" "$want" "$spec"; exit 0
 fi
 
@@ -175,7 +175,7 @@ if [ -f "$vs" ]; then
   case "$v" in "version-stamp-check: violation"*) failon "version-stamp: $v" ;; *) say "version-stamp: $v" ;; esac
 fi
 if [ -n "$cfile" ]; then
-  while IFS=$'\t' read -r n cmd want spec lg; do
+  while IFS=$'\037' read -r n cmd want spec lg; do
     [ -n "$n" ] || continue
     if [ "$lg" = 1 ]; then say "criterion $n: deferred long"; deferred=$((deferred + 1)); continue; fi
     l="$(run_one "$n" "$cmd" "$want" "$spec")"; rc=$?
