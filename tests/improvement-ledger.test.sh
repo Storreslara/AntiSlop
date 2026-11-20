@@ -441,7 +441,7 @@ ord="$(cd "$DO" && node "$IL" digest 2>&1 | grep -v '^totals:' | cut -d' ' -f1 |
 if [ "$ord" = '1-2 1-1 1-3 ' ]; then ok "(cfl-5) digest lists attempts newest first by ts, not by id"
 else bad "(cfl-5) digest lists attempts newest first by ts, not by id (got: $ord)"; fi
 
-cfs_run() { echo '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | CLAUDE_PROJECT_DIR="$1" env -u CLAUDE_PLUGIN_ROOT bash "$ROOT/hooks/scripts/session-start.sh" 2>"$2" | jq -r '.hookSpecificOutput.additionalContext // ""'; return "${PIPESTATUS[2]}"; }
+cfs_run() { echo '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | CLAUDE_PROJECT_DIR="$1" env -u CLAUDE_PLUGIN_ROOT bash "$ROOT/hooks/scripts/session-start.sh" 2>"$2" | jq -r '.hookSpecificOutput.additionalContext // ""'; return "${PIPESTATUS[1]}"; }
 cfs_fix() { CF="$(mktemp -d "$T/cf.XXXX")"; mkdir -p "${CF:?}/.claude/improvement-ledger"; echo "{\"pluginVersion\":\"$1\"}" > "$CF/.claude/persona-config.json"; CE="$CF/err"; }
 
 cfs_fix 0.2.0
