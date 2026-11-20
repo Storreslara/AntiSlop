@@ -697,6 +697,33 @@ Amended (0.32.0): `stop-gate.sh` no longer surfaces failures (unit lp-stopgate);
   [[contract precedence]] to it. Before 0.32.0, task-master wrote it as a
   nine-element contract.
 
+**baseline replay**:
+(plan 2026-11-19-crsi-memory, units il-ledger and il-advpass; reused by plan 2026-11-20-crsi-cleanup, unit cc-overwrite) — the working remedy when a
+  [[contract file]] is amended after the unit's baseline. `bin/review-precheck.sh`
+  reads the contract as it was at the baseline and fails the unit with
+  `contract: changed-since-baseline <path>` whenever HEAD's copy differs. That check
+  is unconditional: `--fix-contract` does not clear it, and neither does an owner's
+  acceptance. The replay moves the code commits behind the amended contract: `git
+  revert --no-edit` on the unit's code commits, newest first, then `git revert
+  --no-edit` on each of those revert commits, newest first. The net code equals the
+  pre-revert tree, and the code commits now sit after the commit that amended the
+  contract. Examples: `docs/plans/crsi-memory/contracts/il-ledger-fix1.md` and
+  `il-advpass-fix1.md` (both a [[fix contract]] with no code change of its own);
+  for cc-overwrite the replay is the `Revert` and `Reapply` pair `8d15c1c5` and
+  `04db54a5`.
+
+**unit-parent differential**:
+(plan 2026-11-20-crsi-cleanup, unit cc-overwrite; contract amended in 0ca0467d) — a
+  [[differential sweep]] criterion that runs an installed tree or a command's output
+  against another revision must name the unit's own parent, its baseline at
+  dispatch, so the only difference it sees is the unit's own change. A hard-coded
+  older revision differs in every scenario once other files have moved, so the
+  criterion can never pass. The cc-overwrite criterion first named `c0fe7b5c`, the
+  last commit that touched `bin/cli.js`; the contract was corrected to `527e8ae6`,
+  the unit's parent, before review (`docs/plans/crsi-cleanup/contracts/cc-overwrite.md`,
+  criterion 2). Because the criterion names a sha, any later amendment to that
+  contract also needs a [[baseline replay]].
+
 **SPEC-GAP: token**:
 (unit fc-5, 2026-10-07) — the literal prefix of a spec-gap report: its first line
   starts `SPEC-GAP: <unit-id> <what is missing>`. task-master writes it when it
