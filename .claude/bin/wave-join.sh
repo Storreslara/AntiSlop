@@ -3,7 +3,11 @@
 # Prints `join:` lines on stdout: `done units=<ids>` (exit 0), `base|scope|protected|conflict` lines (exit 1), `unmeasurable <reason>` (exit 2).
 set -uo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
+W="$(mktemp -d)"
+# Unstaged .claude/agent-memory edits: a verbatim copy in $W/mem goes back byte for byte on every exit, signals included.
+memback() { [ ! -d "$W/mem" ] || { rm -rf .claude/agent-memory && cp -a "$W/mem" .claude/agent-memory; }; }
+trap 'memback || { echo "join: unmeasurable memory restore, copy kept at $W/mem"; exit 2; }; rm -rf "$W"' EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM
 unmeasurable() { echo "join: unmeasurable $*"; exit 2; }
 [ "$#" -ge 2 ] || unmeasurable usage
 baseline="$1"; shift
@@ -13,6 +17,7 @@ top="$(git rev-parse --show-toplevel 2>/dev/null)" || unmeasurable "not a git re
 cd "$top" || unmeasurable "no top"
 git rev-parse -q --verify "$baseline^{commit}" >/dev/null || unmeasurable "bad baseline $baseline"
 [ -z "$(git status --porcelain -- . ':!.claude/agent-memory')" ] || unmeasurable "dirty tree"
+[ -z "$(git diff --cached --ita-visible-in-index --name-only -- .claude/agent-memory)" ] || unmeasurable "memory edits"
 ids=(); brs=(); i=0
 for a in "$@"; do
   c="${a%%:*}"; b="${a#*:}"; [ "$c" != "$a" ] && [ -n "$b" ] || unmeasurable "bad argument $a"
@@ -34,16 +39,7 @@ for i in "${!ids[@]}"; do
 done
 [ "$bad" = 0 ] || exit 1
 last="$(git rev-parse HEAD)"
-# Tracked .claude/agent-memory edits: mi = index vs HEAD, mw = worktree vs HEAD over HEAD's paths only (what a hard reset reverts).
-# Both are checked to apply to HEAD, mi is unstaged for the run so no commit takes it, and memback puts them back.
-memcheck() {
-  GIT_INDEX_FILE="$W/idx" git read-tree HEAD && git diff --binary --cached HEAD -- .claude/agent-memory > "$W/mi" \
-    && GIT_INDEX_FILE="$W/idx" git diff --binary -- .claude/agent-memory > "$W/mw" || return 1
-  for f in mi mw; do [ ! -s "$W/$f" ] || GIT_INDEX_FILE="$W/idx" git apply --cached --check "$W/$f" 2>/dev/null || return 1; done
-}
-memcheck || unmeasurable "memory edits"
-memback() { { [ -z "${1:-}" ] || [ ! -s "$W/mw" ] || git apply "$W/mw"; } && { [ ! -s "$W/mi" ] || git apply --cached "$W/mi"; }; }
-[ ! -s "$W/mi" ] || git reset -q -- .claude/agent-memory
+[ ! -d .claude/agent-memory ] || { cp -a .claude/agent-memory "$W/m" && mv "$W/m" "$W/mem"; } || unmeasurable "memory copy"
 for i in "${!ids[@]}"; do
   u="${ids[$i]}"; b="${brs[$i]}"
   git diff --no-renames --binary "$baseline" "$b" -- . ':!.claude' > "$W/p"
@@ -51,9 +47,9 @@ for i in "${!ids[@]}"; do
     git diff --name-only --diff-filter=U > "$W/u"
     [ -s "$W/u" ] || git diff --no-renames --name-only "$baseline" "$b" -- . ':!.claude' > "$W/u"
     while IFS= read -r p; do echo "join: conflict $u $p"; done < "$W/u"
-    git reset -q --hard "$last"; memback tree; exit 1
+    git reset -q --hard "$last"; exit 1
   fi
-  git commit -q --allow-empty -m "chore(wave-join): $b ($u)" || { memback; unmeasurable "commit failed $u"; }
+  git commit -q --allow-empty -m "chore(wave-join): $b ($u)" || unmeasurable "commit failed $u"
   last="$(git rev-parse HEAD)"; echo "join: merged $u $(git rev-parse --short "$last")"
 done
 regen=none
@@ -61,11 +57,11 @@ if [ -f bin/cli.js ]; then
   node bin/cli.js --update --force-render >/dev/null 2>&1
   git add -A -- . ':!.claude/agent-memory'
   if ! git diff --cached --quiet; then
-    git commit -q -m "chore(wave-join): regenerate derived copies" || { memback; unmeasurable "commit failed regen"; }
+    git commit -q -m "chore(wave-join): regenerate derived copies" || unmeasurable "commit failed regen"
     regen="$(git rev-parse --short HEAD)"
   fi
 fi
-memback; echo "join: regenerated $regen"
+echo "join: regenerated $regen"
 for b in "${brs[@]}"; do
   wt="$(git worktree list --porcelain | awk -v b="refs/heads/$b" '/^worktree /{p=substr($0,10)} $0=="branch " b{print p}')"
   [ -n "$wt" ] && [ "$wt" != "$top" ] || continue
