@@ -89,3 +89,37 @@ Replay source: `docs/audits/unit-outcomes/2026-10-06.jsonl`; one representative 
 ## PRD mapping (publish deferred)
 - Problem Statement: Goal; Solution: Decisions; User Stories: S0, U0a-U8; Implementation Decisions: Constitution check; Testing Decisions: unit AC lines; Out of Scope: agent-teams wave dispatch, auto-approval of waves, conflict resolution by agents; Further Notes: this appendix.
 - Not published to the tracker: this spawn writes only under `docs/plans/`.
+
+## Convergence follow-ups (2026-11-20, spike `verdict: revise`)
+
+Clarifications (scorecard unchanged: categories 6 and 7 reopened as Partial, closed below):
+- 2026-11-20 Technical constraints & tradeoffs: Q How does a worktree writer start at the dispatch baseline when the harness bases it on `origin/master`? → A (self-resolved): its first command is `git reset --hard <start>`, its second `git rev-parse HEAD` (A1)
+- 2026-11-20 Technical constraints & tradeoffs: Q How does a worktree writer run compound criteria the harness refuses? → A (self-resolved, owner to confirm, Open Question 2): `review-precheck.sh <unit> <baseline> --contract <path> --criterion <n>` (A2)
+- 2026-11-20 Edge cases / failure handling: Q What replaces the stop-time scope check the worktree hides? → A (self-resolved, owner to confirm, Open Question 3): the reviewer's precheck run from the worktree and the join's base, scope and protected checks (A3, A4)
+- 2026-11-20 Technical constraints & tradeoffs: Q Rebase-and-fast-forward or squash at the join? → A (self-resolved): squash-apply each branch's diff without `.claude/`, then one regeneration (A4)
+
+Incumbent baseline (finding id, finding, revised criterion, prior criterion):
+
+| Id | Finding | Revised criterion | Prior criterion |
+|----|---------|-------------------|-----------------|
+| F1 | worktree based on `origin/master` | sp-join C1 (wj-3 base); sp-wave C1 `git reset --hard <start>` | none (U6/U7 uncontracted) |
+| F2 | path gates blind to worktree writes | sp-join C1 (wj-4 scope, wj-5 protected); sp-docs C3 `blind to worktree writes` | U0b `scope_gate_log` |
+| F3 | no `.claude/reviewed` or `bookkeeping` in the worktree | sp-wave C1 `Worktree: <path>`; sp-wave C2 `from the unit's worktree` | U0b `reviewed_visible_in_worktree` |
+| F4 | compound Bash refused in a worktree | sp-wave C1 `--criterion <n>` | none |
+
+Evidence: `writer-scope-gate.sh` replayed with `CLAUDE_PROJECT_DIR` set to the main clone on the probe transcript (`agent-ae3d43b8da3ecfa88.jsonl`): exit 0, `scope-gate.log` unchanged at 11 lines. `harness-integrity-gate.sh:87,155` and `protected-paths-core.sh:25` strip the main project dir only. The probe worktree, after its stop, still has no `.claude/bookkeeping`, so no hook ran with the worktree as project dir.
+
+Lanes (`unit-size.sh --contract`, scratch `CLAUDE_PROJECT_DIR`): sp-join full (files=5, sensitive); sp-wave full (files=3, sensitive); sp-docs medium (files=5, contract). Bytes: 3072, 2983, 3061.
+
+Marker-notes sweep (surfaces `agents/orchestrator.md`, `templates/persona-protocol.md`, `bin/wave-join.sh`, `CONTEXT.md`, `docs/adr`): no `NOTE[spec]`; untagged notes only on long-dispatched units. Dispositions: 125/137 (unconditional optional-persona names) → sp-wave says reviewer and scribe "(if present)", unbackticked; 189 (`git worktree remove --force` on a re-read path) → sp-join removes without `--force`, branches kept; 194 (ADR back-pointer gap) → sp-docs C4 requires the pointer in both ADR-0044 and ADR-0037; the rest are not affected.
+
+Self-check:
+- CHK24: Do U6 item 4 and sp-wave C1 agree on the reset and runner literals? — PASS (each literal of C1 is in U6 once)
+- CHK25: Do A5, the Dispatch order and each `## Depends on` agree? — PASS (sp-join after sp-specwaves, sp-wave after sp-join, sp-docs after sp-wave)
+- CHK26: Does criterion C1 of sp-wave still fail under its own `mutation:` line, given gh310's recorded class vacuous? — PASS
+- CHK27: Does criterion C2 of sp-wave still fail under its own `mutation:` line, given gh348-3's recorded class vacuous? — FAIL (missing) — revised in place
+- CHK28: Does criterion C3 of sp-join still fail under its own `mutation:` line, given gh413's recorded class host? — FAIL (missing) — revised in place
+- CHK29: Do criteria C1 and C3 of sp-docs still fail under their own `mutation:` lines, given human-review-cleanup-1's recorded class host? — FAIL (missing, C1) — revised in place
+- CHK30: Is it decided whether running criteria through precheck in a worktree is sanctioned? — FAIL (missing) — converted to Open Question 2
+- CHK31: Is it decided that blind path gates are acceptable for waves? — FAIL (missing) — converted to Open Question 3
+- CHK32: Are the plan and every contract within the size caps? — PASS (`bash tests/plan-size-cap.test.sh` exit 0)

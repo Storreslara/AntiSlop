@@ -184,33 +184,36 @@ AC (the contract pins exact counts measured at its baseline): 1. `grep -cF '## W
 `node bin/cli.js --update --force-render >/dev/null && git diff --quiet -- .claude ':!.claude/agent-memory'` exit 0;
 3. `validate.sh`.
 
-### U6 sp-wave — orchestrator wave dispatch (full; contract after U0b)
-`agents/orchestrator.md` and shipped copy gain "Wave dispatch": run the proof; on pass, one `AskUserQuestion`
-showing units, waves, proof output, shared-file owners and a cost estimate (dispatch count and the sequential
-equivalent); on approval, dispatch every lead-programmer of the wave in one message with `isolation: "worktree"`;
-review each unit as it reports, under the per-unit flags; refuse fan-out on any proof fail, unmeasurable proof or
-review gating off; a parked or exhausted unit stops only units that depend on it; an amended contract re-runs the
-proof before any merge. `templates/persona-protocol.md` "Review ownership" and "Review markers" state the per-unit
-rule (regenerated into every persona and adapter copy).
-AC (contract pins exact counts): greps for the section and each refusal rule; `tests/adapter-protocol-parity.test.js`
-exit 0; `validate.sh`.
+### U6 sp-wave — orchestrator wave dispatch (full; amended 2026-11-20, A1-A5)
+`agents/orchestrator.md` gains `## Wave dispatch`, before `## Default feature pipeline`:
+1. Re-run `bash .claude/bin/wave-proof.sh <contract>...`; on fail, unmeasurable or review gating off, refuse fan-out.
+2. One `AskUserQuestion` (units, proof lines, shared-file owners, dispatch count vs sequential); no fan-out before approval.
+3. Record `Wave baseline: <sha>` (`git rev-parse HEAD`, clean tree). One message dispatches every writer with `isolation: "worktree"`, `Unit:` first.
+4. The writer's first command is `git reset --hard <start>` (the baseline; for a fix, the unit's branch), then `git rev-parse HEAD`; it runs criterion n as `bash .claude/bin/review-precheck.sh <unit> <baseline> --contract <path> --criterion <n>`, one simple command per call, no agent-memory commit. A refused reset or precheck parks the wave.
+5. Review each unit as it reports; the reviewer dispatch adds `Worktree: <path>` and the baseline; a fix dispatch quotes the `.fail` defects.
+6. A parked or exhausted unit stops only the units that depend on it; an amended contract re-runs the proof before the join.
+7. Then `bash .claude/bin/wave-join.sh <baseline> <contract>:<branch>...` in plan order; a `join: conflict|scope|protected|base` line goes to that unit's reviewer for a FAIL (Decision 9), and the join re-runs without it. Then the join unit's writer, then one scribe (if present).
+`templates/persona-protocol.md`: "Review ownership" gains `In a wave (subagent-orchestrator mode only)` (per-unit flags; the reviewer checks from the unit's worktree); "Review markers" reads `Only one unit is ever mid-review outside a wave`. Adapters untouched. AC: `sp-wave.md`.
 
-### U7 sp-join — the join step (full; contract after U0b)
-New `bin/wave-join.sh <unit>:<branch>...` plus shipped copy: in plan order, rebase each passed branch onto
-`master` and fast-forward; regenerate derived copies; print `join: merged <unit> <sha>` per unit, or stop at the first
-conflict with `join: conflict <unit> <path>` and exit 1; never resolve a conflict; remove merged worktrees. The join
-unit's writer then adds the release-file and registry entries and runs `validate.sh`. Orchestrator prose: a conflict
-goes to the reviewer for that unit, which returns the FAIL (Decision 9). The join regenerates derived copies after
-merging; they never stop it as a conflict (Decision 9). Suite `tests/wave-join.test.sh` on throwaway repos.
-AC: suite cases pass (count pinned in contract); mutation: let a conflict continue → FAIL; `validate.sh`.
+### U7 sp-join — the join step (full; amended 2026-11-20, A4)
+`bin/wave-join.sh` plus shipped copy, per A4: checks every unit first, then one squash commit per unit, stopping at the first `join: conflict`; regenerates derived copies once; removes worktrees, keeps branches. Suite `tests/wave-join.test.sh` (wj-1)-(wj-8). AC: `sp-join.md`.
 
-### U8 sp-docs — glossary and ADR (scribe; contract after U7 passes)
-Scribe adds `CONTEXT.md` entries **wave**, **swarm** (_Avoid_: for agent-teams mode), **wave plan**, **wave proof**,
-**join step**, **release file**, **append-only registry**; a dated amendment to **unit-exclusivity axis**; a note on
-`CONTEXT.md:543` that "wave end" there is task-master's historical turn boundary. New ADR (next free number)
-"Wave dispatch with per-unit review", superseding ADR-0044's review-join rationale clause and the whole-tree
-rationale of ADR-0037, each of which gets a dated pointer line. AC: claim-anchored greps, one per claim (pinned in
-contract); `bash tests/harness-integrity-gate.test.sh` and `bash tests/escalation-retired.test.sh` exit 0.
+### U8 sp-docs — glossary and ADR (scribe; amended 2026-11-20)
+`CONTEXT.md`: **wave**, **swarm** (_Avoid_: for agent-teams mode), **wave plan**, **wave proof**, **join step**, **release file**, **append-only registry**, **wave baseline**; a dated line in **unit-exclusivity axis**; in **dispatch checkpoint**, "wave end" marked task-master's historical turn boundary. New ADR "Wave dispatch with per-unit review" records F1-F4 and A1-A4, superseding ADR-0044's review-join rationale clause and ADR-0037's whole-tree rationale; each gets a dated pointer line. AC: `sp-docs.md`.
+
+## Convergence follow-ups (2026-11-20, spike `verdict: revise`)
+
+Findings (spike result, gate replay, code read; incumbent table in the appendix):
+F1. The worktree was based on `origin/master` (96bd0179, 88 behind), not the dispatch baseline.
+F2. Every hook ran with the main clone as project dir (the flag landed there). `writer-scope-gate.sh` replayed on the probe transcript exits 0, unlogged: its baseline check passes against main `HEAD`, but worktree paths are skipped (`.claude/` exempt, commit files absent in main). `harness-integrity-gate.sh` and `protected-paths.sh` also relativize to main. The path gates are blind to worktree writes; none blocks.
+F3. The worktree has no `.claude/reviewed` or `.claude/bookkeeping`.
+F4. The harness refuses compound Bash commands (`;`, `&&`, redirects) in a worktree agent.
+
+A1. **Start point** (F1): the writer resets to the named start (U6 item 4). Rejected: pushing master to origin (publishes; base rule measured once); orchestrator-made worktrees (no harness isolation).
+A2. **Criteria in a worktree** (F4): `review-precheck.sh --criterion`, one command reading the baseline contract (Open Question 2).
+A3. **Review from the worktree** (F2, F3): precheck `scope:` lines replace the blind stop gate; `.fail` defects travel in the fix dispatch.
+A4. **The join re-judges scope** (F2): `sp-join.md` checks base, scope and two protected sources before any merge, then squash-applies diffs without `.claude/`, so no branch's `.claude/` edit lands or conflicts. Replaces "rebase and fast-forward".
+A5. **Order**: sp-join, sp-wave (its prose names the join script), sp-docs.
 
 ## Open Questions
 
@@ -223,6 +226,9 @@ contract); `bash tests/harness-integrity-gate.test.sh` and `bash tests/escalatio
    shipped copy and a ledger test; this is a ledger data-shape change, which answer 3 (2026-11-20) excluded, and it
    would follow crsi-followups' ledger polish on the same file. (c) Record nothing in the ledger; Decision 10 is the
    record and S0 is dropped. S0's contract was written after the answer.
+
+2. **Criteria in a worktree** (A2, F4). (a) Recommended: as A2; a refused reset or precheck parks the wave. (b) (a) after a probe unit measuring both in a worktree, before sp-wave. (c) Writers run no compound criterion; the reviewer runs them first.
+3. **Blind path gates** (F2). (a) Recommended: accept, A3 and A4 as backstops, no gate edit. (b) A hook unit before sp-join: `writer-scope-gate.sh` judges the `worktreePath` in the transcript's `.meta.json`. (c) (a), and no unit listing a sensitive path joins a wave.
 
 ## Scribe update hint
 
@@ -242,6 +248,6 @@ Contracts (linked as written; measured lane from `unit-size.sh --contract` under
 - [sp-stamp](swarm-parallel/contracts/sp-stamp.md): full (files=7, sensitive); after sp-flags.
 - [sp-proof](swarm-parallel/contracts/sp-proof.md): full (files=5, sensitive); after sp-stamp. Amended 2026-11-20: stdout verdict, path-or-basename test-read, `escalation-retired` run in its three modes (3068 bytes).
 - [sp-specwaves](swarm-parallel/contracts/sp-specwaves.md): full (files=2, sensitive: `agents/`; plan expected medium); after sp-proof. Amended 2026-11-20: `escalation-retired` run in its three modes (3070 bytes).
-- Not yet written (Decision 6): sp-wave and sp-join after U0b's verdict; sp-docs after sp-join passes.
+- [sp-join](swarm-parallel/contracts/sp-join.md), [sp-wave](swarm-parallel/contracts/sp-wave.md), [sp-docs](swarm-parallel/contracts/sp-docs.md): 2026-11-20 (Convergence follow-ups); full (files=5), full (files=3), medium (files=5); all sensitive but sp-docs.
 - Every contract is dispatched only after crsi-followups lands (Build precondition); crsi-followups landed 2026-11-20.
-Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-wave, sp-join, sp-docs.
+Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-join, sp-wave, sp-docs (A5).
