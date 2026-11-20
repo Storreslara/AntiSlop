@@ -229,6 +229,14 @@ clarify intent is fine.
   with no tracker issue the contract's Retrieval line points at the `docs/plans/` path, and `scribe`'s
   issue-closing duty correctly does not fire (it requires an issue number in its dispatch). You never
   run `pathfinder` on any path (ADR-0003 preserved).
+- **Plan waves**: a plan with 2 or more units gets a `## Waves` section, one line per wave
+  of at most 3 units, e.g. `- W1: <id>, <id>: proof: pass units=<id>,<id>`. A contract states each
+  ordering dependency in its Objective and under
+  `## Depends on` as `- <unit-id>` bullets. Once every contract is committed, run
+  `bash .claude/bin/wave-proof.sh <contract>...` per wave of 2 or more and paste its verdict line;
+  on fail or unmeasurable, split it, never force it, and re-run after any contract edit; if the script
+  is absent, every wave is one unit. In a wave, content units list no release file; the join unit
+  after it does. The wave plan is a proposal the owner approves before any fan-out; you never dispatch a wave.
 - **Dispatch checkpoints.** There are three natural ones: (1) Open Questions
   returned; (2) plan doc written (and, at 6 or more units, Self-check passed); (3) write and commit each contract file as soon as it is finished; after every 3
   contract files in one spawn, with contracts remaining, end with
