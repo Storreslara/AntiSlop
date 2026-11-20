@@ -237,7 +237,11 @@ function gateFp(...args) {
 function advisory(...args) {
   const { root, rest: [unit, verdict, ...rest] } = parseArgs(args);
   const usage = (m) => { process.stderr.write(`improvement-ledger.js: ${m}\n`); process.exit(2); };
-  const opt = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
+  const opt = (name) => {
+    const i = rest.indexOf(name);
+    if (i >= 0 && rest[i + 1] !== undefined && rest[i + 1].startsWith('--')) usage(`${name} needs a value`);
+    return i >= 0 ? rest[i + 1] : undefined;
+  };
   const classes = opt('--classes');
   const tier = opt('--tier');
   if (!unit || !['PASS', 'FAIL'].includes(verdict) || !tier) usage('usage: advisory <task-id> PASS|FAIL [--classes <csv>] --tier <haiku|sonnet|opus|unknown>');
@@ -392,6 +396,7 @@ function decide(...args) {
   const reason = opt['--reason'];
   if (verdict !== 'approve' && !reason) usage(`${verdict} needs --reason`);
   if (reason !== undefined && Buffer.byteLength(reason) > MAX_BYTES) usage(`reason over ${MAX_BYTES} bytes`);
+  if (reason !== undefined && /[\r\n]/.test(reason)) usage('reason must be one line');
   if (verdict === 'amend' && !opt['--patch']) usage('amend needs --patch');
   const ledger = loadLedger(root);
   const attempt = findAttempt(ledger, id);
@@ -491,11 +496,13 @@ function digest(...args) {
     out.push(row); used += Buffer.byteLength(row) + 1; shown += 1;
   }
   if (shown < all.length) out.push(`truncated: ${all.length - shown} attempts`);
-  process.stdout.write(`${out.join('\n')}\n`);
+  const text = `${out.join('\n')}\n`;
+  if (Buffer.byteLength(text) > cap) usage(`--max-bytes ${cap} is below the ${Buffer.byteLength(text)}-byte header`);
+  process.stdout.write(text);
 }
 
 const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout, rescore, digest };
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === '--help') { process.stdout.write(`subcommands: ${Object.keys(COMMANDS).join(' ')}\n`); process.exit(0); }
-if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail | rescore [--project <dir>] | digest [--max-bytes <n>] [--project <dir>]');
+if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL [--classes <csv>] --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail | rescore [--project <dir>] | digest [--max-bytes <n>] [--project <dir>]');
 COMMANDS[cmd](...rest);
