@@ -277,5 +277,17 @@ printf '%s\n' "$cpo" | grep -qxF 'criterion 1: deferred long' && ok "(cpc-1) no 
 cpo="$(bash "$PC" u "$CPB" --contract docs/c.md --criterion 2 2>/dev/null)"
 [ "$cpo" = 'criterion 2: fail exit=0 want=none' ] && ok "(cpc-2) no exit: line leaves exit empty" || bad "(cpc-2) got: $cpo"
 cd "$T"; rm -rf "${CP:?}"
+# (cpd) pin what the precheck prints for a US byte in a spec, a criterion with no exit:/stdout:, and a long run with neither.
+CD="$(mktemp -d)"; cd "${CD:?}" && git init -q . && mkdir -p docs
+{ printf 'Unit: u\n\n## Affected files\n- `a.txt`\n\n## Acceptance criteria\n'
+  printf '1. run: `printf a\037b`\n   exit: 0\n   stdout: `a\037b`\n'
+  printf '2. run: `bash -c true`\n'
+  printf '3. run: `bash -c true` (Bash tool timeout 600000 ms)\n'; } > docs/c.md
+echo a > a.txt && g add . && g commit -qm base && CDB="$(git rev-parse HEAD)" && echo b > a.txt && g commit -qam later
+cdo="$(bash "$PC" u "$CDB" --contract docs/c.md 2>/dev/null)"
+printf '%s\n' "$cdo" | grep -qxF 'criterion 1: fail exit=0 want=b' && ok "(cpd-1) a US byte in the spec fails closed" || bad "(cpd-1) got: $(printf '%s\n' "$cdo" | grep '^criterion 1')"
+printf '%s\n' "$cdo" | grep -qxF 'criterion 2: fail exit=0 want=none' && ok "(cpd-2) no exit: and no stdout: line" || bad "(cpd-2) got: $(printf '%s\n' "$cdo" | grep '^criterion 2')"
+printf '%s\n' "$cdo" | grep -qxF 'criterion 3: deferred long' && ok "(cpd-3) long run with neither line is deferred" || bad "(cpd-3) got: $(printf '%s\n' "$cdo" | grep '^criterion 3')"
+cd "$T"; rm -rf "${CD:?}"
 
 exit "$fail"

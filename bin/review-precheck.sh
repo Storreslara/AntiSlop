@@ -108,6 +108,8 @@ run_one() { # n cmd exit spec -> one criterion line, sets rc 1 on fail, 3 on jud
   # newline, so an extra blank line fails (cos-u2). Any run of spaces may surround then; a \037 cannot reach
   # here, because crit_items hands the spec over as a \037-separated field. A part holds no backtick, so a
   # literal that only contains the word then, or text after the last part, keeps its old reading.
+  # A tab can now reach the spec, and the then regex accepts only spaces around then, so tab-separated
+  # parts fall back to the single-literal reading.
   local multi='^`[^`]*`( +then +`[^`]*`)+$' part='^ *(then +)?`([^`]*)`(.*)$'
   if [[ "$spec" =~ $multi ]]; then
     local rest="$spec" parts="" sep="" one="${raw%$'\n'}"
