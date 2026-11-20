@@ -450,9 +450,9 @@ if [ "$rc" = 0 ] && grep -qF 'none -> 0.2.0' <<<"$oc" && ! grep -qF 'version-see
 else bad "(cfs-1) missing .version-seen: exit 0, none -> version, no stderr noise (rc=$rc err=$(head -c 200 "$CE"))"; fi
 
 cfs_fix '1.0 beta'
-o1="$(cfs_run "$CF" "$CE")"; o2="$(cfs_run "$CF" "$CE")"
-if grep -qF 'improvement-ledger:' <<<"$o1" && ! grep -qF 'improvement-ledger:' <<<"$o2"; then ok "(cfs-2) a version holding whitespace prompts once, then stays quiet"
-else bad "(cfs-2) a version holding whitespace prompts once, then stays quiet"; fi
+o1="$(cfs_run "$CF" "$CE")"; rc1=$?; o2="$(cfs_run "$CF" "$CE")"; rc2=$?
+if [ "$rc1" = 0 ] && [ "$rc2" = 0 ] && grep -qF 'improvement-ledger:' <<<"$o1" && ! grep -qF 'improvement-ledger:' <<<"$o2"; then ok "(cfs-2) a version holding whitespace prompts once, then stays quiet"
+else bad "(cfs-2) a version holding whitespace prompts once, then stays quiet (rc1=$rc1 rc2=$rc2)"; fi
 
 cfs_fix 0.2.0; mkdir "$CF/.claude/improvement-ledger/.version-seen"
 oc="$(cfs_run "$CF" "$CE")"; rc=$?
@@ -460,7 +460,7 @@ if [ "$rc" = 0 ] && grep -qF 'changed none -> 0.2.0' <<<"$oc" && ! grep -qF 'ver
 else bad "(cfs-3) .version-seen a directory: exit 0, line present, no stderr noise (rc=$rc err=$(head -c 200 "$CE"))"; fi
 
 cfs_fix 0.2.0; echo 0.1.0 > "$CF/.claude/improvement-ledger/.version-seen"; chmod 444 "$CF/.claude/improvement-ledger/.version-seen"; chmod 555 "$CF/.claude/improvement-ledger"
-if [ "$(id -u)" = 0 ]; then ok "(cfs-4) skipped: running as root, directory mode is not enforced"; else
+if [ "$(id -u)" = 0 ]; then echo "SKIP (cfs-4) running as root, directory mode is not enforced"; else
 oc="$(cfs_run "$CF" "$CE")"; rc=$?; seen="$(cat "$CF/.claude/improvement-ledger/.version-seen")"
 if [ "$rc" = 0 ] && grep -qF '0.1.0 -> 0.2.0' <<<"$oc" && [ "$seen" = 0.1.0 ] && ! grep -qF 'version-seen' "$CE"; then ok "(cfs-4) unwritable ledger dir: exit 0, line present, file unchanged, no stderr noise"
 else bad "(cfs-4) unwritable ledger dir: exit 0, line present, file unchanged, no stderr noise (rc=$rc seen=$seen err=$(head -c 200 "$CE"))"; fi; fi
