@@ -234,6 +234,19 @@ Amended (0.32.0): `stop-gate.sh` exits at once under `off` and runs no test+lint
   carries on; scribe closes issues on a quoted reviewer PASS labelled
   `advisory PASS (review gating off)`. _Avoid_: "gateless" in technical
   prose, because some gates stay armed.
+  Amended (2026-11-20; owner ruling item 4): the armed list above is corrected
+  against the code and ADR-0038's 2026-11-19 amendment. Removed: the stop-gate
+  test+lint check. It is not armed: `stop-gate-core.sh` allows at once under
+  `off` (line 38), and the check itself was removed in 0.32.0 (ADR-0044). Added:
+  `dispatch-hygiene.sh` on the Agent dispatch, every check except H3 (H3 is
+  skipped at line 397 under `off`; its own `dispatchHygiene.mode` is a separate
+  switch), and `writer-scope-gate.sh` on SubagentStop (as registered in
+  `hooks/hooks.json`). Config drift is reported, not blocked:
+  `bin/harness-integrity.sh` always exits 0, so under `off` its drift check adds
+  a report line and no gate. The other named gates stay armed: `protected-paths.sh`,
+  `reviewed-path-gate.sh`, `harness-integrity-gate.sh` (configless, reads no
+  mode), and the reviewer-route identity guard (the C1 check at
+  `hooks/scripts/lib/reviewer-route-gate-core.sh:53` is unconditional).
 
 **advisory verdict**:
 (unit rgo-5, 2026-09-29) — the reviewer's verdict under [[review gating off]]:
@@ -1895,3 +1908,26 @@ Retired (0.32.0): the channel is gone and `human-decision-gate.sh` is a stub tha
   the ledger digest that `/antislop:improvement-review` prints and returns
   candidate [[persona-system edit]]s as text. It cannot write or run, so it is
   [[proposal-only]]; the owner decides each proposal.
+
+**digest**:
+(plan 2026-11-19-crsi-memory, AC2; unit il-26) — the text that
+  `improvement-ledger.js digest` prints from `ledger.json`, and the ledger
+  output `/antislop:improvement-review` hands to the [[improvement-optimizer]].
+  Its first line is `totals: attempts=<n>` followed by a count per status. Then
+  one row per [[attempt]], newest first by timestamp. The output is capped by
+  `--max-bytes` (default 8000 bytes), and the cap reserves room for the cut
+  line. When rows are dropped, the last line is `truncated: <k> attempts`,
+  where `<k>` counts the dropped rows. _Avoid_: "summary" or "report" (the
+  optimizer's reply is the report), "ledger dump".
+
+**intended divergence**:
+(plan 2026-11-19-crsi-memory, G5; unit il-20, AC5) — a [[persona-system edit]]
+  aimed at a project's own `.claude/` copy of a plugin file, not at the shipped
+  canonical source. `propose` refuses such a target unless `--project-specific`
+  is given. It then classes the edit by the canonical path and records the
+  `.claude/` target paths in the attempt's `intended_divergence` field in
+  `ledger.json`, comma-joined, or `null` when no target is project-specific. It
+  is a ledger record only: it does not change the shipped copy's `fileHashes` in
+  `.claude/persona-config.json`, and `--update` and config drift keep reporting
+  the divergence as they do today. _Avoid_: "drift" (config drift is the
+  separate check that still reports it), "local fork", "override".
