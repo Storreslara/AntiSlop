@@ -6,7 +6,7 @@ Predecessor: `docs/plans/2026-11-19-crsi-memory.md` (all units landed) and its a
 
 ## Goal
 
-Close the follow-ups the owner approved after crsi-memory landed: six code units and two docs edits, with a seventh unit (adapter reviewer ports) waiting on Open Question 1. Each unit is small, one at a time, and leaves every existing test green.
+Close the follow-ups the owner approved after crsi-memory landed: six code units and three docs edits (plus one ADR-0038 correction). The adapter reviewer ports (F7) stay unchanged by owner decision. Each unit is small, one at a time, and leaves every existing test green.
 
 Goal clauses (each maps to a unit criterion):
 - G1. The reviewer is told to skip the ledger `advisory` call for an INSUFFICIENT-CONTEXT verdict (cf-reviewer AC1).
@@ -16,20 +16,20 @@ Goal clauses (each maps to a unit criterion):
 - G5. `tests/plan-size-cap.test.sh` checks contracts in undated plan folders too (cf-plancap).
 - G6. `review-precheck.sh` keeps empty criterion fields, so a criterion with no `stdout:` line keeps its long-run flag (cf-precheck).
 - G7. `--overwrite --yes` no longer drops the opt-in optimizer silently (cf-overwrite).
-- G8. The crsi-memory plan says it was approved, and D5 says "relative" (docs tasks a and b).
+- G8. The crsi-memory plan says it was approved, D5 says "relative", and D9 shows `--classes` optional for a PASS (docs tasks a-c, done 2026-11-20).
 
 ## Decisions
 
-1. **Unit ids and test prefixes.** F1 `cf-reviewer`, F2 `cf-ledger` (cases `(cfl-n)`), F3 `cf-session` (cases `(cfs-n)`), F4 `cf-plancap`, F5 `cf-precheck`, F6 `cf-overwrite`, F7 `cf-ports`. No existing case is renamed or renumbered. Every counting criterion is a scoped `grep -oE '^OK +\(<prefix>-...\)'` that passes the suite's exit through, so a new prefix cannot disturb another unit's count.
-2. **Order.** cf-reviewer → cf-ledger → cf-session → cf-plancap → cf-precheck → cf-overwrite → (cf-ports). Build is sequential. cf-session must follow cf-ledger: both edit `tests/improvement-ledger.test.sh`, and cf-session's cases call the helper cf-ledger renames.
+1. **Unit ids and test prefixes.** F1 `cf-reviewer`, F2 `cf-ledger` (cases `(cfl-n)`), F3 `cf-session` (cases `(cfs-n)`), F4 `cf-plancap`, F5 `cf-precheck`, F6 `cf-overwrite` (cases `(cfo-n)`), F5 cases `(cpc-n)`, F4 self-tests `(f)`-`(h)`. F7 has no unit. No existing case is renamed or renumbered. Every counting criterion is a scoped `grep -oE '^OK +\(<prefix>-...\)'` that passes the suite's exit through, so a new prefix cannot disturb another unit's count.
+2. **Order.** cf-reviewer → cf-ledger → cf-session → cf-plancap → cf-precheck → cf-overwrite. Build is sequential. cf-session must follow cf-ledger: both edit `tests/improvement-ledger.test.sh`, and cf-session's cases call the helper cf-ledger renames.
 3. **cf-reviewer (F1).** One added sentence after the `advisory` command in `agents/reviewer.md`: "For an INSUFFICIENT-CONTEXT verdict, skip that call: `advisory` takes only PASS or FAIL." No code change; `advisory` keeps exiting 2 on other verdicts.
 4. **cf-ledger (F2).** (a) The top-level usage string shows `[--classes <csv>]`. (b) In `advisory`, a `--classes` or `--tier` whose next argument starts with `--` exits 2 with `<flag> needs a value`, writing nothing; a trailing `--classes` with no next argument keeps today's meaning (omitted). The shared `flags()` helper is unchanged. (c) `digest --max-bytes <n>` with `n` below the header (the totals line plus, when any attempt would be cut, `truncated: <all> attempts`, each with its newline) exits 2 and prints nothing on stdout, so output never exceeds `n`. (d) `decide --reason` containing a newline or carriage return exits 2 and leaves the ledger unchanged (reject, not normalise: one rule at the one write path). (e) A new case pins newest-first order. (f) Group B: each `(ilp-n)` case gets its own ledger directory; the session-start helper `ssh` becomes `ss_run`.
 5. **cf-session (F3).** All four sites in `hooks/scripts/session-start.sh` where `2>/dev/null` follows a `<` or `>` file redirection (the microworld audit read and watermark write, the `.version-seen` read and write) put `2>/dev/null` first, so bash's own open error is silenced. Job 8 strips whitespace from `adapted_version` with the same `tr -d '[:space:]'` it applies to `.version-seen`, in a new Job-8-only variable used for the comparison, the message and the write; the shared `adapted_version` (and every other job) is unchanged. No `source`, no lib dependency, no unit-ID character class spelled.
-6. **cf-plancap (F4).** A contract in a folder whose name has no date is dated by the commit that first added it (`git log --diff-filter=A`); a file with no such commit (untracked, or no git) is checked. Dated folders keep their name rule. Legacy undated folders (first added 2026-10-16 to 2026-10-20) stay exempt by the existing 2026-10-31 cutoff. One new self-test: an undated folder with a 3073-byte contract outside git exits 1. Blocked by Open Question 2.
-7. **cf-precheck (F5).** `crit_items` emits its fields joined by a non-whitespace separator (ASCII unit separator, `\x1f`), and every reader of its output in `bin/review-precheck.sh` splits on that separator, so an empty field stays empty. A new case in `tests/review-precheck.test.sh` gives a criterion with no `stdout:` line and a `(Bash tool timeout` marker and expects it deferred as long; it fails on the old split. Readers and copiers to list in the contract: `tests/review-precheck.test.sh`, `tests/bin-helpers-scaffold.test.sh`, `tests/blast-radius.test.sh`, `tests/fail-record-refutation.test.sh`, `tests/refutation-replay.test.sh`, `tests/refutation-sample.test.sh`, `tests/scope-libs.test.sh`, `tests/validate.sh` (swept 2026-11-20 by file name; the contract re-sweeps for `crit_items`).
-8. **cf-overwrite (F6).** Report, do not remove: when `--overwrite` drops a persona whose `.claude/agents/<p>.md` exists, print one line `Note: <p> is no longer selected; left .claude/agents/<p>.md on disk (delete it to remove the persona).` Chosen because `--overwrite` deletes no agent file today except migrated legacy tokens, and deleting could lose local edits; the note is the smallest change that ends the silence. Whether `--update` should then stop calling the file "already current" is checked when the contract is written; tests reading `bin/cli.js` (`tests/cli-backfill.test.js` and the rest) are swept then.
-9. **cf-ports (F7).** Premise checked 2026-11-20: neither `adapters/cursor/agents/reviewer.md` nor `adapters/codex/agents/reviewer.toml` names `improvement-ledger` or an `advisory` command at all (`git grep improvement-ledger -- adapters` is empty); their review-gating-off bullet is the pre-ledger text, and adapter installs ship no `bin/` helpers (`buildBinHelperSpecs` is Claude-only). So the ports do not point at a missing command. Whether they should say anything is a real choice: Open Question 1. No contract until it is answered.
-10. **Shared rules.** Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, no version bump. `.claude/` copies change only through `node bin/cli.js --update` (`--force-render` for hooks). Contracts are final once committed and dispatched. Each contract lists, up front, the tests that read, copy or pin the files it edits.
+6. **cf-plancap (F4).** A contract in a folder whose name has no date is dated by the commit that first added it (`git log --diff-filter=A`); a file with no such commit (untracked, or no git) is checked. Dated folders keep their name rule. Legacy undated folders (first added 2026-10-16 to 2026-10-20) stay exempt by the existing 2026-10-31 cutoff. Three new self-tests: (f) outside git, (g) committed 2026-10-16 (exempt), (h) committed 2026-11-01 (checked). Open Question 2 was moot: `sp-proof.md` read 3219 bytes mid-edit and is 3068 at f3ab451d; all 25 newly checked contracts are at most 3070 bytes (prototype loop, 7 s).
+7. **cf-precheck (F5).** `crit_items` emits its fields joined by a non-whitespace separator (ASCII unit separator, `\037`), and every reader of its output in `bin/review-precheck.sh` splits on that separator, so an empty field stays empty. New cases: `(cpc-1)` a long criterion with no `stdout:` line is `deferred long` (old: judged); `(cpc-2)` a criterion with no `exit:` line run by `--criterion` reports `want=none` (old: `want=empty`); both confirmed on the old code in a fixture. Readers and copiers to list in the contract: `tests/review-precheck.test.sh`, `tests/bin-helpers-scaffold.test.sh`, `tests/blast-radius.test.sh`, `tests/fail-record-refutation.test.sh`, `tests/refutation-replay.test.sh`, `tests/refutation-sample.test.sh`, `tests/scope-libs.test.sh`, `tests/validate.sh` (swept 2026-11-20 by file name; the contract re-sweeps for `crit_items`).
+8. **cf-overwrite (F6).** Report, do not remove: when `--overwrite` drops a persona whose `.claude/agents/<p>.md` exists, print one line `Note: <p> is no longer selected; left .claude/agents/<p>.md on disk (delete it to remove the persona).` Chosen because `--overwrite` deletes no agent file today except migrated legacy tokens, and deleting could lose local edits; the note is the smallest change that ends the silence. Owner-confirmed 2026-11-20. Only optional personas (and `researcher`) in the prior selection are named. `--update` is unchanged: it iterates the selection only, so it never names the leftover file; the "already current" line is its whole-project fast path.
+9. **cf-ports (F7).** Premise checked 2026-11-20: neither `adapters/cursor/agents/reviewer.md` nor `adapters/codex/agents/reviewer.toml` names `improvement-ledger` or an `advisory` command at all (`git grep improvement-ledger -- adapters` is empty); their review-gating-off bullet is the pre-ledger text, and adapter installs ship no `bin/` helpers (`buildBinHelperSpecs` is Claude-only). So the ports do not point at a missing command. Owner decision 2026-11-20: leave them unchanged; no cf-ports unit. The review note that said the ports "still carry the old wording" was unverified and wrong (appendix CHK16).
+10. **Shared rules.** Every unit adds one `CHANGELOG.md` `[Unreleased]` bullet naming its id, no version bump. `.claude/` copies change only through `node bin/cli.js --update --force-render`: plain `--update` misses a same-version body edit (found in the cf-reviewer build), so each mirror criterion also `cmp`s source and copy before regenerating. The swarm-parallel contracts and the landed crsi-memory contracts used the plain form; a later audit should re-check their mirror criteria (those folders are not edited here). Contracts are final once committed and dispatched. Each contract lists, up front, the tests that read, copy or pin the files it edits.
 
 Assumptions: the build user is not root (one cf-session case uses a read-only directory). `b5a28b50` is the pre-unit state of `session-start.sh` (its last change is d01757ff, an ancestor) and no unit before cf-session edits it.
 
@@ -46,39 +46,41 @@ Contract: `crsi-followups/contracts/cf-ledger.md`. Affected: `bin/improvement-le
 ### cf-session (F3), lane full (measured: `reason=sensitive`)
 Contract: `crsi-followups/contracts/cf-session.md`. Affected: `hooks/scripts/session-start.sh`, `tests/improvement-ledger.test.sh`, `CHANGELOG.md`, `.claude/hooks/scripts/session-start.sh` via `--update --force-render`. Pins: `criteria/cf-session-pins.sh` runs every test naming session-start (state-access-constraints, scope-libs, harness-config-drift in both modes, session-start-microworld-status, review-gating-off, session-start-version-direction, cli-hook-propagation, self-report-tally); `criteria/cf-session-parity.sh b5a28b50` proves stdout is byte-identical with no ledger dir. `session-start-microworld-status` copies the hook alone and `bash -n`s it, so no `source` may be added.
 
-### cf-plancap (F4), lane to be measured
-Contract: next batch. Affected: `tests/plan-size-cap.test.sh`, `CHANGELOG.md`. Criteria: the self-tests plus the repo run exit 0; the new self-test fails if the undated branch is removed. Blocked until `docs/plans/swarm-parallel/contracts/sp-proof.md` (3219 bytes, first added 2026-11-19) is at most 3072 bytes, or Open Question 2 picks another route.
+### cf-plancap (F4), lane small (measured: `files=2 reason=contract`)
+Contract: `crsi-followups/contracts/cf-plancap.md`. Affected: `tests/plan-size-cap.test.sh`, `CHANGELOG.md`. Only `tests/validate.sh` runs the test; `agents/spec-master.md` names it in prose (unchanged). Criterion 3 runs the repo check; a contract mid-edit by another agent can fail it, so dispatch when no plan folder has uncommitted contract edits over 3072 bytes.
 
-### cf-precheck (F5), lane full (gate script)
-Contract: next batch. Affected: `bin/review-precheck.sh`, `tests/review-precheck.test.sh`, `CHANGELOG.md`, `.claude/bin/review-precheck.sh` via `--update`. Criteria: the new case (mutation: restore the tab split → it fails), every listed reader green, and every committed crsi-memory and crsi-followups contract still parses with numeric exits.
+### cf-precheck (F5), lane small as measured; dispatch with `--at-least full`
+Contract: `crsi-followups/contracts/cf-precheck.md`. `unit-size.sh` prints `small` (`bin/review-precheck.sh` is not on the sensitive list), but the owner ruled (item 5) that this gate script gets the reviewer: `unit-size.sh cf-precheck --at-least full` prints `lane: full files=3 reason=at-least`. Affected: `bin/review-precheck.sh`, `tests/review-precheck.test.sh`, `CHANGELOG.md`, `.claude/bin/review-precheck.sh`, `.claude/persona-config.json`. Criteria script `criteria/cf-precheck-pins.sh` runs every test naming the precheck (review-precheck, bin-helpers-scaffold, blast-radius, unit-size, unit-bookkeeping, refutation-replay, refutation-sample, fail-record-refutation, scope-libs) and re-parses every crsi-memory, crsi-followups and swarm-parallel criterion into 5 fields (`pins: ok` at HEAD, 12 s).
 
-### cf-overwrite (F6), lane full (`bin/cli.js`)
-Contract: next batch. Affected: `bin/cli.js`, the test that pins the note (chosen when the contract is written, likely `tests/cli-backfill.test.js`), `CHANGELOG.md`. Criteria: an `--overwrite --yes` run over an install with the optimizer prints the note naming `.claude/agents/improvement-optimizer.md`, with `HOME=$(mktemp -d)`.
+### cf-overwrite (F6), lane full (measured: `reason=sensitive`)
+Contract: `crsi-followups/contracts/cf-overwrite.md`. Affected: `bin/cli.js`, `tests/cli-backfill.test.js`, `CHANGELOG.md` (no `.claude/` copy of `cli.js`). Criteria script `criteria/cf-cli-pins.sh` runs the 23 tests that name `cli.js`, escalation-retired in all three modes (green at HEAD, 95 s).
 
-### cf-ports (F7)
-No contract until Open Question 1 is answered.
+### F7 adapter ports: no unit
+`git grep improvement-ledger -- adapters` is empty, so the ports never carried the `advisory` call; adapter installs ship no `bin/` helpers. Left unchanged (owner, 2026-11-20).
 
-### Docs tasks (no contracts; spec-master or scribe, owner-approved)
-- (a) `docs/plans/2026-11-19-crsi-memory.md` line 3: "Status: draft for owner approval" becomes "Status: approved 2026-11-19; all units landed (see CHANGELOG `[Unreleased]`)".
-- (b) Same plan, D5: "|Δ| under 10%" becomes "|Δ| under 10% of the baseline value (relative), as `rescore` computes it".
-Not done in this batch; the glossary items stay with the scribe (`CONTEXT.md`, `docs/adr/`, `docs/harness-glossary.md` untouched here).
+### Docs tasks (done 2026-11-20, no contracts)
+- (a) `docs/plans/2026-11-19-crsi-memory.md` line 3: "Status: approved 2026-11-19; all units landed."
+- (b) Same plan, D5: "|Δ| under 10% of the baseline (relative)", as `rescore` computes it (`< 0.10 * base`).
+- (c) Same plan, D9: `PASS|FAIL [--classes <csv>] --tier <t>`; a PASS omits `--classes`, matching the shipped usage.
+- ADR-0038: dated 2026-11-20 amendment, append-only: config-drift detection in `bin/harness-integrity.sh` is reported, not blocked (the script always exits 0).
+The glossary items stay with the scribe.
 
 ### Waves (later, not now)
 cf-reviewer, cf-plancap, cf-precheck and cf-overwrite edit disjoint code files and could share one wave; cf-ledger then cf-session must stay in that order (shared test file and helper). Every unit also edits `CHANGELOG.md` (one bullet each, mergeable at a join) and the `--update` mirror (disjoint files, but `.claude/persona-config.json` may be rewritten by each `--update`).
 
 ## Open Questions
 
-1. **cf-ports (F7): what should the adapter reviewer ports say about the ledger?** Options: (a) nothing; adapter installs have no improvement ledger, so the ports stay as they are and F7 closes with no contract (recommended default: the port text is already consistent with what adapters ship); (b) one sentence in each port's review-gating-off bullet saying the advisory outcome record is Claude-only; (c) ship the ledger to adapters (`bin/` helpers plus the port call), which is a new plan, not a follow-up.
-2. **cf-plancap (F4) vs `sp-proof.md` (3219 bytes).** With the undated folders checked, the repo run fails on `docs/plans/swarm-parallel/contracts/sp-proof.md`. Options: (a) cf-plancap waits until the swarm-parallel spec-master trims it to 3072 bytes or less, before that contract is dispatched (recommended default); (b) cf-plancap lists it in a named, dated exception inside the test; (c) date undated contracts by their last commit instead, which does not help here.
-3. **Plan D9 wording.** The il-advpass reviewer noted D9 still shows `--classes <csv>` as required for a PASS. Options: (a) fold it into docs task (b) as "PASS omits --classes" (recommended default); (b) leave D9 as the historical text.
+None open. Owner answers 2026-11-20: (1) F7 ports unchanged, no contract; (2) moot, `sp-proof.md` is under the cap at HEAD; (3) D9 folded into the docs tasks.
 
 ## Scribe update hint
 
-No new domain term. "Advisory outcome record" and "digest" stay as the scribe defines them. If Open Question 1 picks (b), "advisory outcome record" gains a Claude-only qualifier.
+No new domain term. "Advisory outcome record" and "digest" stay as the scribe defines them. ADR-0038 gained a dated 2026-11-20 correction (config drift is reported, not blocked).
 
 ## Dispatch section
 
-- cf-reviewer: `docs/plans/crsi-followups/contracts/cf-reviewer.md`
-- cf-ledger: `docs/plans/crsi-followups/contracts/cf-ledger.md`
-- cf-session: `docs/plans/crsi-followups/contracts/cf-session.md`
-- cf-plancap, cf-precheck, cf-overwrite: next batch
+- cf-reviewer: `docs/plans/crsi-followups/contracts/cf-reviewer.md` (dispatched; content 65e520a7, mirror 14e3098e)
+- cf-ledger: `docs/plans/crsi-followups/contracts/cf-ledger.md` (amended 2026-11-20 before dispatch: `--force-render`, `cmp`)
+- cf-session: `docs/plans/crsi-followups/contracts/cf-session.md` (amended likewise)
+- cf-plancap: `docs/plans/crsi-followups/contracts/cf-plancap.md`
+- cf-precheck: `docs/plans/crsi-followups/contracts/cf-precheck.md`
+- cf-overwrite: `docs/plans/crsi-followups/contracts/cf-overwrite.md`
