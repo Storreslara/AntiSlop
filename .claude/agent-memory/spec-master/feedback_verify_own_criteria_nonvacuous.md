@@ -347,6 +347,8 @@ dispatch-time baseline delta, never a clean-tree assertion.
 
 Trap 14 (ocigf-4, 2026-10-05): a smoke criterion that narrows PATH to `/usr/bin:/bin` is host-dependent, because tools like jq can live in ~/.local/bin and an earlier check fails first. Build a PATH from symlinks to `command -v` of exactly the tools you need; that also guarantees the absent tool is absent on any host. Run it on THIS host before handoff. CHK12 claimed coverage and was wrong.
 
+Trap 15 (sp-recheck, 2026-11-20): `grep -c '^OK +\(tag\)'` pinned to `1` cannot pass when the suite reuses one tag across several `want` lines (unit-bookkeeping.test.sh does: l2-b6 x4). Use `o=$(suite) && grep -cm1 ... <<<"$o"` (exit-gated, deduped). Also: a `cmp` placed AFTER `--update --force-render` is tautological for a registered copy (the renderer just rewrote it, or exited 2 on divergence); put the cmp BEFORE the render.
+
 See [[feedback-no-forced-changes]], [[feedback-baselines-expire]],
 [[technique-zero-usage-is-not-evidence]],
 [[verify-deferred-issue-premises]],
