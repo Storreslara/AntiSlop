@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Stricter ledger CLI (cf-ledger).** `improvement-ledger.js` usage shows `[--classes <csv>]`; `advisory` exits 2 with `<flag> needs a value` when `--classes` or `--tier` is followed by another `--` flag; `digest --max-bytes` below the header exits 2 with empty stdout; `decide --reason` holding a newline or CR exits 2 and leaves the ledger unchanged. The `(ilp-n)` cases each get their own ledger directory and the session-start helper `ssh` is renamed `ss_run`.
 - **Reviewer skips advisory call on INSUFFICIENT-CONTEXT (cf-reviewer).** `agents/reviewer.md`'s review-gating `off` bullet now says to skip the `improvement-ledger.js advisory` call for an INSUFFICIENT-CONTEXT verdict, since `advisory` takes only PASS or FAIL.
 - **Improvement ledger docs (il-docs).** `improvement-ledger.js --help` prints one `subcommands:` line derived from the dispatch table; `docs/self-improvement-loops.md` gains `## Loop C` and a rename note in Loop A; README `## Docs` names `/antislop:improvement-review`.
 - **Session-start rescore prompt (il-rescore-prompt).** `hooks/scripts/session-start.sh` adds one `improvement-ledger: plugin version changed <seen> -> <version>; run /antislop:improvement-review to rescore and draft proposals` line when `.claude/improvement-ledger/.version-seen` (absent reads `none`) differs from the config's `pluginVersion`, then records the version; it never creates the ledger directory and ignores read or write failures. Pins `(il-27)` and `(il-28)` in `tests/improvement-ledger.test.sh`.

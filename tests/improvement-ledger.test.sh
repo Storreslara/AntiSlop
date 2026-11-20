@@ -160,32 +160,34 @@ if [ "$r1$r2" = 00 ] && [ ! -e "$EN/.claude/improvement-ledger" ] && [ ! -e "$NK
   ok "(il-12) advisory under enforce or an absent key exits 0 and writes nothing"
 else bad "(il-12) advisory under enforce or an absent key exits 0 and writes nothing"; fi
 
-PD="$T/pd"; mkdir -p "$PD/.claude"
-echo '{"reviewGating":{"mode":"off"}}' > "$PD/.claude/persona-config.json"
-PO="$PD/.claude/improvement-ledger/advisory-outcomes.jsonl"
+mkpd() { PD="$(mktemp -d "$T/pd.XXXX")"; mkdir -p "${PD:?}/.claude"; echo '{"reviewGating":{"mode":"off"}}' > "$PD/.claude/persona-config.json"; PO="$PD/.claude/improvement-ledger/advisory-outcomes.jsonl"; }
 adv() { (cd "$PD" && node "$IL" advisory "$@" >/dev/null 2>&1); }
 nl() { [ -f "$PO" ] && wc -l < "$PO" || echo 0; }
+mkpd
 adv p1 PASS --tier haiku; adv p2 PASS --classes '' --tier haiku; adv p3 PASS --classes none --tier haiku
 if [ "$(nl)" = 3 ] && [ "$(jq -c '.classes' "$PO" | sort -u | tr '\n' ' ')" = '[] ' ] && [ "$(jq -r '.verdict' "$PO" | sort -u)" = PASS ]; then
   ok "(ilp-1) advisory PASS with --classes omitted, empty or none records an empty class list"
 else bad "(ilp-1) advisory PASS with --classes omitted, empty or none records an empty class list"; fi
 
+mkpd
 adv p4 PASS --classes vacuous --tier haiku; r1=$?
 adv p5 PASS --classes bogus --tier haiku; r2=$?
-if [ "$r1$r2" = 22 ] && [ "$(nl)" = 3 ]; then
+if [ "$r1$r2" = 22 ] && [ "$(nl)" = 0 ]; then
   ok "(ilp-2) advisory PASS with any class label exits 2 and writes nothing"
 else bad "(ilp-2) advisory PASS with any class label exits 2 and writes nothing"; fi
 
+mkpd
 adv p6 PASS; r1=$?
 adv p7 FAIL --classes vacuous; r2=$?
-if [ "$r1$r2" = 22 ] && [ "$(nl)" = 3 ]; then
+if [ "$r1$r2" = 22 ] && [ "$(nl)" = 0 ]; then
   ok "(ilp-3) advisory without --tier exits 2 and writes nothing"
 else bad "(ilp-3) advisory without --tier exits 2 and writes nothing"; fi
 
+mkpd
 adv p8 FAIL --tier haiku; r1=$?
 adv p9 FAIL --classes '' --tier haiku; r2=$?
 adv p10 FAIL --classes none --tier haiku; r3=$?
-if [ "$r1$r2$r3" = 222 ] && [ "$(nl)" = 3 ]; then
+if [ "$r1$r2$r3" = 222 ] && [ "$(nl)" = 0 ]; then
   ok "(ilp-4) advisory FAIL with --classes omitted, empty or none exits 2 and writes nothing"
 else bad "(ilp-4) advisory FAIL with --classes omitted, empty or none exits 2 and writes nothing"; fi
 
@@ -382,11 +384,11 @@ if [ "$(wc -c <<<"$small")" -le 4000 ] && [ -n "$k" ] && [ "$k" -gt 0 ] && ! gre
 else bad "(il-26) digest honours --max-bytes and ends a cut with truncated: <k> attempts (k=$k)"; fi
 rm -rf "$DG"
 
-ssh() { echo '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | CLAUDE_PROJECT_DIR="$1" env -u CLAUDE_PLUGIN_ROOT bash "$ROOT/hooks/scripts/session-start.sh" 2>/dev/null | jq -r '.hookSpecificOutput.additionalContext // ""'; }
+ss_run() { echo '{"hook_event_name":"SessionStart","source":"startup","session_id":"s1"}' | CLAUDE_PROJECT_DIR="$1" env -u CLAUDE_PLUGIN_ROOT bash "$ROOT/hooks/scripts/session-start.sh" 2>/dev/null | jq -r '.hookSpecificOutput.additionalContext // ""'; }
 RS="$(mktemp -d)"; mkdir -p "$RS/.claude/improvement-ledger"; echo '{"pluginVersion":"0.2.0"}' > "$RS/.claude/persona-config.json"
 echo 0.1.0 > "$RS/.claude/improvement-ledger/.version-seen"
-o1="$(ssh "$RS")"; seen1="$(cat "$RS/.claude/improvement-ledger/.version-seen")"; o2="$(ssh "$RS")"
-rm "$RS/.claude/improvement-ledger/.version-seen"; o3="$(ssh "$RS")"
+o1="$(ss_run "$RS")"; seen1="$(cat "$RS/.claude/improvement-ledger/.version-seen")"; o2="$(ss_run "$RS")"
+rm "$RS/.claude/improvement-ledger/.version-seen"; o3="$(ss_run "$RS")"
 if grep -qF 'improvement-ledger: plugin version changed 0.1.0 -> 0.2.0' <<<"$o1" && [ "$seen1" = 0.2.0 ] \
   && ! grep -qF 'improvement-ledger:' <<<"$o2" && grep -qF 'none -> 0.2.0' <<<"$o3"; then
   ok "(il-27) session start prompts once per plugin version change"
@@ -394,11 +396,50 @@ else bad "(il-27) session start prompts once per plugin version change"; fi
 rm -rf "$RS"
 
 RN="$(mktemp -d)"; mkdir -p "$RN/.claude"; echo '{"pluginVersion":"0.2.0"}' > "$RN/.claude/persona-config.json"
-on="$(ssh "$RN")"; rc=$?
+on="$(ss_run "$RN")"; rc=$?
 if ! grep -qF 'improvement-ledger:' <<<"$on" && [ "$rc" = 0 ] && [ ! -e "$RN/.claude/improvement-ledger" ]; then
   ok "(il-28) session start without a ledger dir stays silent and creates nothing"
 else bad "(il-28) session start without a ledger dir stays silent and creates nothing"; fi
 rm -rf "$RN"
+
+out="$(cd "$T" && node "$IL" 2>&1)"
+if grep -qF 'advisory <task-id> PASS|FAIL [--classes <csv>] --tier <t>' <<<"$out"; then ok "(cfl-1) top-level usage shows --classes as optional"
+else bad "(cfl-1) top-level usage shows --classes as optional"; fi
+
+CA="$(mktemp -d "$T/ca.XXXX")"; mkdir -p "${CA:?}/.claude"; echo '{"reviewGating":{"mode":"off"}}' > "$CA/.claude/persona-config.json"
+e1="$(cd "$CA" && node "$IL" advisory c1 PASS --classes --tier haiku 2>&1 >/dev/null)"; r1=$?
+e2="$(cd "$CA" && node "$IL" advisory c2 FAIL --classes --tier haiku 2>&1 >/dev/null)"; r2=$?
+e3="$(cd "$CA" && node "$IL" advisory c3 FAIL --classes vacuous --tier --classes 2>&1 >/dev/null)"; r3=$?
+if [ "$r1$r2$r3" = 222 ] && grep -qF -- '--classes needs a value' <<<"$e1" && grep -qF -- '--classes needs a value' <<<"$e2" \
+  && grep -qF -- '--tier needs a value' <<<"$e3" && [ ! -e "$CA/.claude/improvement-ledger" ]; then
+  ok "(cfl-2) advisory flag followed by another flag exits 2 with needs a value and writes nothing"
+else bad "(cfl-2) advisory flag followed by another flag exits 2 with needs a value and writes nothing"; fi
+
+DH="$(mktemp -d "$T/dh.XXXX")"; mkdir -p "${DH:?}/.claude/improvement-ledger"
+jq -nc '{next_id: 2, aliases: {}, problems: [{id: 1, name: "p", attempts: [range(1; 41) | {id: "1-\(.)", ts: "2026-03-01T00:00:\(if . < 10 then "0\(.)" else "\(.)" end)Z", status: "rejected", reason: ("churn " * 30), predicted: "fail_rate:down:20"}]}]}' > "$DH/.claude/improvement-ledger/ledger.json"
+hdr="$(printf '%s\n' 'totals: attempts=40 rejected=40' 'truncated: 40 attempts' | wc -c)"
+at="$(cd "$DH" && node "$IL" digest --max-bytes "$hdr" 2>/dev/null)"; r1=$?
+below="$(cd "$DH" && node "$IL" digest --max-bytes $((hdr - 1)) 2>/dev/null)"; r2=$?
+if [ "$r1" = 0 ] && [ "$(wc -c <<<"$at")" -le "$hdr" ] && [ "$(tail -n 1 <<<"$at")" = 'truncated: 40 attempts' ] && [ "$r2" = 2 ] && [ -z "$below" ]; then
+  ok "(cfl-3) digest --max-bytes below the header exits 2 with empty stdout"
+else bad "(cfl-3) digest --max-bytes below the header exits 2 with empty stdout (r1=$r1 r2=$r2)"; fi
+
+DR="$(mktemp -d "$T/dr.XXXX")"; mkdir -p "${DR:?}/.claude/improvement-ledger"
+jq -nc '{next_id: 2, aliases: {}, problems: [{id: 1, name: "p", attempts: [{id: "1-1", status: "proposed", predicted: "fail_rate:down:20"}]}]}' > "$DR/.claude/improvement-ledger/ledger.json"
+before="$(cksum < "$DR/$L")"
+(cd "$DR" && node "$IL" decide 1-1 reject --reason $'two\nlines' >/dev/null 2>&1); r1=$?
+(cd "$DR" && node "$IL" decide 1-1 reject --reason $'two\rlines' >/dev/null 2>&1); r2=$?
+same="$(cksum < "$DR/$L")"
+(cd "$DR" && node "$IL" decide 1-1 reject --reason 'one line' >/dev/null 2>&1); r3=$?
+if [ "$r1$r2$r3" = 220 ] && [ "$same" = "$before" ] && [ "$(jq -r '.problems[0].attempts[0].reason' "$DR/$L")" = 'one line' ]; then
+  ok "(cfl-4) decide rejects a reason holding a newline or CR and leaves the ledger unchanged"
+else bad "(cfl-4) decide rejects a reason holding a newline or CR and leaves the ledger unchanged (got $r1$r2$r3)"; fi
+
+DO="$(mktemp -d "$T/do.XXXX")"; mkdir -p "${DO:?}/.claude/improvement-ledger"
+jq -nc '{next_id: 2, aliases: {}, problems: [{id: 1, name: "p", attempts: [{id: "1-1", ts: "2026-03-02T00:00:00Z"}, {id: "1-2", ts: "2026-03-03T00:00:00Z"}, {id: "1-3", ts: "2026-03-01T00:00:00Z"}] | map(. + {status: "rejected", predicted: "fail_rate:down:20"})}]}' > "$DO/.claude/improvement-ledger/ledger.json"
+ord="$(cd "$DO" && node "$IL" digest 2>&1 | grep -v '^totals:' | cut -d' ' -f1 | tr '\n' ' ')"
+if [ "$ord" = '1-2 1-1 1-3 ' ]; then ok "(cfl-5) digest lists attempts newest first by ts, not by id"
+else bad "(cfl-5) digest lists attempts newest first by ts, not by id (got: $ord)"; fi
 
 [ "$failures" -gt 0 ] && exit 1
 exit 0
