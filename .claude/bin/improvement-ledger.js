@@ -496,5 +496,6 @@ function digest(...args) {
 
 const COMMANDS = { init, validate, 'open-problem': openProblem, collect, gates, 'gate-fp': gateFp, advisory, export: exportSignals, propose, decide, heldout, rescore, digest };
 const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === '--help') { process.stdout.write(`subcommands: ${Object.keys(COMMANDS).join(' ')}\n`); process.exit(0); }
 if (!COMMANDS[cmd]) fail('usage: improvement-ledger.js init | validate <file> | open-problem "<root cause>" | collect [--project <dir>] | gates [--json] [--project <dir>] | gate-fp <gate> <ref> --reason "<text>" | advisory <task-id> PASS|FAIL --classes <csv> --tier <t> | export [--project <dir>] | propose <problem-id> --patch <f> --predict <metric>:<up|down>[:<window>] | decide <attempt-id> approve|reject|amend | heldout <attempt-id> --replay pass|fail | rescore [--project <dir>] | digest [--max-bytes <n>] [--project <dir>]');
 COMMANDS[cmd](...rest);

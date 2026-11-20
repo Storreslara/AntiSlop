@@ -121,7 +121,7 @@
     ".claude/bin/refutation-brief.sh": "2e44ca8f44711d4b596ef25f9fa45adebadd39f2080f93699effe2ce7384a3f6",
     ".claude/hooks/scripts/lib/normalize-path.sh": "0299b58442e15d2c3b320986007f1a8bc4750362531f0b9019435a540f4487b1",
     ".claude/bin/outcome-classes.js": "c72eb6989e3d1c6632740a1accd05dc998874523f3162a11d5557b6f2a0ba820",
-    ".claude/bin/improvement-ledger.js": "61040764c2b6ebed3d28d41002634384466c37f200222aa174c5e3fd7d889607"
+    ".claude/bin/improvement-ledger.js": "cbb7f847e7deb238e0d46f3c5f5f0a86e171f3ebb8b76bf6a1b3a40866306af4"
   },
   "humanReviewMode": "off",
   "defaultImplementerModel": "haiku",
