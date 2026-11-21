@@ -337,6 +337,9 @@ listed and reports ready-for-review again; it never re-plans and never grades
 its own work. This ownership model relies on a one-unit-at-a-time invariant —
 only one unit is ever mid-review. Under `reviewGating.mode: off` the reviewer's
 verdict is advisory and nothing blocks on it.
+In a wave (subagent-orchestrator mode only) several units are mid-review at once: each carries its own
+pending-review flag and writer stamp, and the reviewer checks from the unit's worktree, using the
+precheck `scope:` lines and the `.fail` defects the dispatch quotes.
 Small-lane exception (subagent-orchestrator mode only): a unit in the `small`
 lane gets no reviewer. The orchestrator runs `unit-bookkeeping.sh check`
 instead, and `check: pass` is done; a pending-review flag left by its writer's stop, a `fail`, an `escalate` or no `check:` line

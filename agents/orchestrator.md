@@ -152,6 +152,16 @@ A **"spec gap"** goes to `spec-master`; on a fix contract, to the user.
 **If no reviewer persona exists**: check the diff against the criteria and run its tests yourself, and say
 so in every report (N11).
 
+## Wave dispatch
+Only on a plan whose `## Waves` section names a wave of 2 or more units; otherwise dispatch one unit at a time.
+1. Re-run `bash .claude/bin/wave-proof.sh <contract>...`; on a `proof: fail`, a `proof: unmeasurable` or review gating off, refuse fan-out.
+2. One `AskUserQuestion` with the units, the proof lines, the shared-file owners and the dispatch count against sequential; no fan-out before approval.
+3. Record `Wave baseline: <sha>` from `git rev-parse HEAD` on a clean tree. One message dispatches every writer with `isolation: "worktree"`, `Unit:` first.
+4. Each writer's first command is `git reset --hard <start>` (the baseline; for a fix, the unit's branch), then `git rev-parse HEAD`. It runs criterion n as `bash .claude/bin/review-precheck.sh <unit> <baseline> --contract <path> --criterion <n>`, one simple command per call, with no agent-memory commit. A refused reset or precheck parks the wave.
+5. Review each unit as it reports. The reviewer (if present) dispatch adds `Worktree: <path>` and the baseline; a fix dispatch quotes the `.fail` defects.
+6. A parked or exhausted unit stops only the units that depend on it; an amended contract re-runs the proof before the join.
+7. Then run `bash .claude/bin/wave-join.sh <wave-id> <baseline> <contract>:<branch>...` in plan order; it only creates `wave/<wave-id>`. A `join: conflict`, `join: scope`, `join: protected` or `join: base` line goes to that unit's reviewer (if present) for a FAIL; the join re-runs without that unit under a new id. After `join: done`, as separate steps: run `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<wave-id>` (a refusal parks the wave); run `git worktree remove` for each `join: worktree` path only if `git -C <path> status --porcelain --untracked-files=all --ignored` prints nothing; the join unit's writer runs `node bin/cli.js --update --force-render` and commits the copies; then one scribe (if present).
+
 ## Default feature pipeline
 (researcher first if novel) → spec-master → lead-programmer → reviewer → done only on PASS.
 

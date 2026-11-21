@@ -153,6 +153,16 @@ A **"spec gap"** goes to `spec-master`; on a fix contract, to the user.
 **If no reviewer persona exists**: check the diff against the criteria and run its tests yourself, and say
 so in every report (N11).
 
+## Wave dispatch
+Only on a plan whose `## Waves` section names a wave of 2 or more units; otherwise dispatch one unit at a time.
+1. Re-run `bash .claude/bin/wave-proof.sh <contract>...`; on a `proof: fail`, a `proof: unmeasurable` or review gating off, refuse fan-out.
+2. One `AskUserQuestion` with the units, the proof lines, the shared-file owners and the dispatch count against sequential; no fan-out before approval.
+3. Record `Wave baseline: <sha>` from `git rev-parse HEAD` on a clean tree. One message dispatches every writer with `isolation: "worktree"`, `Unit:` first.
+4. Each writer's first command is `git reset --hard <start>` (the baseline; for a fix, the unit's branch), then `git rev-parse HEAD`. It runs criterion n as `bash .claude/bin/review-precheck.sh <unit> <baseline> --contract <path> --criterion <n>`, one simple command per call, with no agent-memory commit. A refused reset or precheck parks the wave.
+5. Review each unit as it reports. The reviewer (if present) dispatch adds `Worktree: <path>` and the baseline; a fix dispatch quotes the `.fail` defects.
+6. A parked or exhausted unit stops only the units that depend on it; an amended contract re-runs the proof before the join.
+7. Then run `bash .claude/bin/wave-join.sh <wave-id> <baseline> <contract>:<branch>...` in plan order; it only creates `wave/<wave-id>`. A `join: conflict`, `join: scope`, `join: protected` or `join: base` line goes to that unit's reviewer (if present) for a FAIL; the join re-runs without that unit under a new id. After `join: done`, as separate steps: run `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<wave-id>` (a refusal parks the wave); run `git worktree remove` for each `join: worktree` path only if `git -C <path> status --porcelain --untracked-files=all --ignored` prints nothing; the join unit's writer runs `node bin/cli.js --update --force-render` and commits the copies; then one scribe (if present).
+
 ## Default feature pipeline
 (researcher first if novel) → spec-master → lead-programmer → reviewer → done only on PASS.
 
@@ -457,6 +467,9 @@ listed and reports ready-for-review again; it never re-plans and never grades
 its own work. This ownership model relies on a one-unit-at-a-time invariant —
 only one unit is ever mid-review. Under `reviewGating.mode: off` the reviewer's
 verdict is advisory and nothing blocks on it.
+In a wave (subagent-orchestrator mode only) several units are mid-review at once: each carries its own
+pending-review flag and writer stamp, and the reviewer checks from the unit's worktree, using the
+precheck `scope:` lines and the `.fail` defects the dispatch quotes.
 Small-lane exception (subagent-orchestrator mode only): a unit in the `small`
 lane gets no reviewer. The orchestrator runs `unit-bookkeeping.sh check`
 instead, and `check: pass` is done; a pending-review flag left by its writer's stop, a `fail`, an `escalate` or no `check:` line
@@ -464,7 +477,7 @@ moves the unit to `medium`, so it gets the reviewer. In agent-teams mode
 every unit keeps its reviewer.
 
 ## Review markers and gate mechanics (owner-facing)
-Only one unit is ever mid-review: the route-gate blocks the next gated dispatch while any pending-review
+Only one unit is ever mid-review outside a wave: the route-gate blocks the next gated dispatch while any pending-review
 flag stands. A reviewer's stop clears every flag whatever the verdict, so an INSUFFICIENT-CONTEXT verdict
 (`.blocked`) no longer keeps its unit pending; the orchestrator must resolve it before the next unit.
 
