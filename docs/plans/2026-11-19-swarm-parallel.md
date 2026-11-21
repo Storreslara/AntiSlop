@@ -201,7 +201,7 @@ A5. **Order**: sp-join, sp-wave (its prose names the join script), sp-docs.
 
 2. **Criteria in a worktree** (A2, F4). Owner: (a). (a) Recommended: as A2; a refused reset or precheck parks the wave. (b) (a) after a probe unit measuring both in a worktree, before sp-wave. (c) Writers run no compound criterion; the reviewer runs them first.
 3. **Blind path gates** (F2). Owner: (a). (a) Recommended: accept, A3 and A4 as backstops, no gate edit. (b) A hook unit before sp-join: `writer-scope-gate.sh` judges the `worktreePath` in the transcript's `.meta.json`. (c) (a), and no unit listing a sensitive path joins a wave.
-4. **Who runs and commits the regeneration** (CHK38, U6 item 7). (a) Recommended: the join unit's writer runs `node bin/cli.js --update --force-render` first and commits the copies with the release entries, reviewed like any unit. (b) The orchestrator runs it and commits only tracked `.claude/` paths by name. (c) The orchestrator runs it and leaves it uncommitted for the join unit's writer.
+4. **Who runs and commits the regeneration** Answered 2026-11-20 (owner): (a). (CHK38, U6 item 7). (a) Recommended: the join unit's writer runs `node bin/cli.js --update --force-render` first and commits the copies with the release entries, reviewed like any unit. (b) The orchestrator runs it and commits only tracked `.claude/` paths by name. (c) The orchestrator runs it and leaves it uncommitted for the join unit's writer.
 
 ## Scribe update hint
 
