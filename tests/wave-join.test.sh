@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-14), each in a throwaway repo; (wj-6) .claude/ edits land nowhere, `join: regen needed` is printed and no regen command runs; (wj-10) any .claude/agent-memory change stops the join; (wj-12) diff.noprefix and (wj-13) status.showUntrackedFiles=no cannot defeat the checks; (wj-14) a same-named tag cannot shadow a branch.
+# wave-join.sh (sp-join): (wj-1) to (wj-14), each in a throwaway repo; (wj-6) .claude/ edits land nowhere, `join: regen needed` is printed and no regen command runs; (wj-8) a unit worktree with an untracked notes.txt is left byte for byte, with and without status.showUntrackedFiles=no, a `join: worktree` line names it and its branch still exists; (wj-10) any .claude/agent-memory change stops the join; (wj-12) diff.noprefix and (wj-13) status.showUntrackedFiles=no cannot defeat the checks; (wj-14) a same-named tag cannot shadow a branch.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -85,15 +85,16 @@ run "$base" c/u1.md:main
 has "(wj-7) dirty tree" '^join: unmeasurable '; [ "$rc" = 2 ] || bad "(wj-7) dirty rc=$rc"
 rm untracked.txt
 
-newrepo; branch b1 a.txt=one
-git worktree add -q "$T0/wt$n" b1
-run "$base" c/u1.md:b1
-want "(wj-8) done" 0 'join: done units=u1'
-[ ! -d "$T0/wt$n" ] && git rev-parse -q --verify b1 >/dev/null && ok "(wj-8) worktree removed, branch kept" || bad "(wj-8) worktree/branch"
-newrepo; branch b1 a.txt=one
-git worktree add -q "$T0/wt$n" b1; echo dirty > "$T0/wt$n/untracked.txt"
-run "$base" c/u1.md:b1
-want "(wj-8) dirty worktree kept" 0 'join: kept b1'
+snap() { (cd "$1" 2>/dev/null && find . -type f -print0 | sort -z | xargs -0 sha256sum); }
+for cfg in default showUntrackedFiles=no; do
+  newrepo; branch b1 a.txt=one
+  [ "$cfg" = default ] || git config status.showUntrackedFiles no
+  git worktree add -q "$T0/wt$n" b1; echo notes > "$T0/wt$n/notes.txt"; wt="$(cd "$T0/wt$n" && pwd -P)"; before="$(snap "$wt")"
+  run "$base" c/u1.md:b1
+  want "(wj-8) $cfg done" 0 'join: done units=u1'
+  want "(wj-8) $cfg worktree line" 0 "join: worktree u1 $wt b1"
+  [ -f "$wt/notes.txt" ] && [ "$(snap "$wt")" = "$before" ] && git rev-parse -q --verify refs/heads/b1 >/dev/null && ok "(wj-8) $cfg worktree untouched, branch kept" || bad "(wj-8) $cfg worktree/branch changed"
+done
 
 newrepo; git checkout -q -b b1 "$base"; git mv hooks/hooks.json .claude/hooks.json; git commit -qm b1; git checkout -q main
 git checkout -q -b b2 "$base"; git mv other.txt .claude/o.txt; git commit -qm b2; git checkout -q main

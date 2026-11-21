@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # wave-join.sh (sp-join): merges wave branches into the checked-out branch. Usage: wave-join.sh <baseline> <contract>:<branch>...
-# Prints `join:` lines on stdout: `merged <unit> <sha>` per unit, then `regen needed` and `done units=<ids>` (exit 0); `base|scope|protected|conflict` lines (exit 1); `unmeasurable <reason>` (exit 2).
-# It only merges and never regenerates derived copies: after `join: regen needed` the caller regenerates as a separate step.
+# Prints `join:` lines on stdout: `merged <unit> <sha>` per unit, then `regen needed`, `worktree <unit> <path> <branch>` per unit with a worktree other than the main clone, and `done units=<ids>` (exit 0); `base|scope|protected|conflict` lines (exit 1); `unmeasurable <reason>` (exit 2).
+# It only merges: it never regenerates derived copies and never removes a worktree or branch; the caller does both as separate steps.
 set -uo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -48,9 +48,9 @@ for i in "${!ids[@]}"; do
   last="$(git rev-parse HEAD)"; echo "join: merged $u $(git rev-parse --short "$last")"
 done
 echo "join: regen needed"
-for b in "${brs[@]}"; do
+for i in "${!ids[@]}"; do
+  b="${brs[$i]}"
   wt="$(git worktree list --porcelain | awk -v b="refs/heads/$b" '/^worktree /{p=substr($0,10)} $0=="branch " b{print p}')"
-  [ -n "$wt" ] && [ "$wt" != "$top" ] || continue
-  git worktree remove "$wt" >/dev/null 2>&1 || echo "join: kept $b"
+  [ -n "$wt" ] && [ "$wt" != "$top" ] && echo "join: worktree ${ids[$i]} $wt $b"
 done
 echo "join: done units=$(IFS=,; echo "${ids[*]}")"
