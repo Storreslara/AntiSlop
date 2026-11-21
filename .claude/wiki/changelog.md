@@ -3,6 +3,26 @@
 Dated log of persona-driven work in this repo. Distinct from the project's
 own `CHANGELOG.md` (which tracks plugin version releases for consumers).
 
+## 2026-11-21 (sp-proofbreadth: wave proof breadth, docs only)
+Unit `sp-proofbreadth`, PASS at `1e7672cb` (baseline `c920d04f`; contracts `docs/plans/swarm-parallel/contracts/sp-proofbreadth.md` and `sp-proofbreadth-fix1.md`; no tracker issue). Lane raised to medium by the owner (the proof decides whether units may run in parallel, so a small lane would skip the reviewer). One FAIL on sonnet, then PASS. This closes the "proof breadth" and "path normalisation" items of the swarm-parallel follow-ups below.
+- **What changed in `bin/wave-proof.sh`:**
+  - A test is a tracked `tests/**/*.test.sh` or `*.test.js` outside `fixtures/`; a failed `git ls-files` ends `proof: unmeasurable no test list` (exit 2, outside git).
+  - A test names a path by a whole path piece, not a substring, and only for paths a unit alone writes (the wave-proof test-read compares the tests each unit names or writes).
+  - Entries drop a leading `./` and a trailing `/`; a directory overlapping a file or directory inside it is a `write-overlap` on the shorter.
+  - Backticks in `## Depends on` bullets are dropped, so the order edge is seen.
+  - `test-read` checks both units' named-or-written tests, in both directions; a file both units write is left to `write-overlap`.
+  - Fix1 rules: a token that is exactly `/p` names p; a directory d is named by a token containing `/d/`.
+  - Tests: `tests/wave-proof.test.sh` gains (wp-10) to (wp-17).
+- **Result:** sp-flags plus sp-stamp now gives 14 fail lines (was 170): 1 order, 1 registry, 2 release-file, 5 test-read, 5 write-overlap. Still not independent, correctly (re-run by me).
+- **The FAIL and its cause:** the first version had two false passes. `ends()` required the token to be longer than `/p`, so a token exactly `/p` named nothing; and a directory was named only by a token equal to d, ending `/d` or starting `d/`, so `../shared/util.js` never named `shared/`. Fix1 added the two rules above. The reviewer also noted the criterion-2 list wording was outside the precheck `then` grammar.
+- **Documented limits and open notes (recorded, not fixed):**
+  - Dash-glued directory tokens (`-lib/x`) are not named.
+  - Directories named only by split pieces (`path.join(R, "hooks", "scripts")`) or case variants are not seen.
+  - The `d[m] != 1` guard in `bin/wave-proof.sh` is unpinned: turning on basename matching for directories survives the suite. Deleting the both-write exclusion (`comm -23`) was also unpinned at the first review.
+  - `#!/usr/bin/env` and `/dev/null` name `bin/` and `dev/`; this fails safe (an extra fail, never a false pass).
+  - `review-precheck.sh` reads criteria only from `--contract`, so in a fix round it prints a false fail for the original contract's criterion. Owner decided 2026-11-21 to leave it; no unit (`.claude/orchestrator-rulings.log`).
+- **Not verified in this pass:** I re-ran only the sp-flags plus sp-stamp proof; I did not re-run the reviewer's mutation experiments or the wp-10 to wp-17 cases individually. The `.claude/reviewed/sp-proofbreadth.pass` marker was not re-read beyond the rulings line.
+
 ## 2026-11-21 (swarm-parallel build, post-plan, docs only)
 Plan `docs/plans/2026-11-19-swarm-parallel.md` (appendix and contracts under `docs/plans/swarm-parallel/`), unit ids `sp-*`. Eight build units reached reviewer PASS (markers `.claude/reviewed/sp-<unit>.pass`). **No wave has run yet.** The build adds the means to run 2 or 3 lead-programmers in parallel git worktrees; nothing has exercised it end to end.
 - **Spike (sp-probe, sp-record; `docs/plans/swarm-parallel/spike-result.md`): `verdict: revise`.** One probe worktree agent showed (1) the worktree is based on `origin/master` (`96bd0179`, 88 commits behind local master), not on the dispatch baseline, which is not its ancestor, and (2) every hook ran with the main clone as project dir, so the pending-review flag landed in main and the path gates (`writer-scope-gate.sh`, `harness-integrity-gate.sh`, `protected-paths.sh`) cannot see worktree writes. The worktree also had no `.claude/reviewed` or `.claude/bookkeeping`, and a compound Bash command is refused there.
@@ -20,7 +40,7 @@ Plan `docs/plans/2026-11-19-swarm-parallel.md` (appendix and contracts under `do
 - **Not verified in this pass:** no wave was run, so the worktree reset and the single-command precheck have never been tried inside a worktree (the spike measured the missing pieces, not these); the path gates stay blind in worktrees (owner accepted, Open Question 3); I re-read the files below but did not re-run the reviewers' mutation experiments.
 - **Open follow-ups, recorded and not acted on** (from reviewer notes and rulings; each re-checked against the file named where I could):
   - Flag-unit parse mismatch: the ruling cites `stop-gate-core.sh:54` reading the unit from the first matching line while the route gate and `--unit` use `tail -n 1`. Today the parse is at `hooks/scripts/lib/stop-gate-core.sh:56` and pipes `sed ... | head -n 1`; `bin/unit-bookkeeping.sh:218` uses `tail -n 1`. A defer reason ending in ` unit=x` could still spoof the first-line read. An unanchored-regex mutation also survives.
-  - `bin/wave-proof.sh` test-read check is too broad on real contracts (sp-flags plus sp-stamp gives 170 fail lines; fixtures under `tests/` count and basenames match as substrings), so most real waves would fail the proof. It does not normalise `./` paths or backticked `## Depends on` bullets, which gives false passes.
+  - `bin/wave-proof.sh` test-read check is too broad on real contracts (sp-flags plus sp-stamp gives 170 fail lines; fixtures under `tests/` count and basenames match as substrings), so most real waves would fail the proof. It does not normalise `./` paths or backticked `## Depends on` bullets, which gives false passes. **Closed 2026-11-21 by sp-proofbreadth (`1e7672cb`, entry above): the test-read breadth and the `./` and backtick normalisation are both fixed; the same re-run now gives 14 fail lines.**
   - The spec-master Plan waves bullet (`agents/spec-master.md:232-238`) does not mention `--join-owns`, which `bin/wave-proof.sh:2` accepts.
   - A relative `TMPDIR` makes `bin/wave-join.sh` fail closed (`join: unmeasurable read-tree failed`) and leave an untracked `tmp.XXXX/` in the work tree; fix noted by the reviewer: `W="$(cd "$W" && pwd -P)"` after `mktemp`.
   - Residual join risks: a user-configured merge driver still runs inside the 3-way apply (reproduced by the reviewer), and `BASH_ENV` is named as a residual risk in the sp-join PASS ruling (`.claude/orchestrator-rulings.log`; I found no other write-up of it). The FAIL 10 reviewer also found that case variants of `.claude/` and protected paths are not folded.

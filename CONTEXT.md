@@ -1966,8 +1966,13 @@ _Avoid_: agent-teams mode (that is the separate team-lead gear, not a swarm)
   `bin/wave-proof.sh <contract>...`, which reads each contract's
   `## Affected files` and `## Depends on` and prints `proof: pass units=<ids>`
   or `proof: fail <kind>` lines (width, gating-off, lane, release-file,
-  write-overlap, registry, test-read, order). It is read-only. The orchestrator
-  re-runs it before fan-out and refuses on any fail.
+  write-overlap, registry, test-read, order), or `proof: unmeasurable <why>`
+  when it cannot judge (for example outside git). It is read-only. The
+  orchestrator re-runs it before fan-out and refuses on any fail. A
+  `test-read` fail means one tracked test (a `tests/**/*.test.sh` or `.js` file
+  outside `fixtures/`) is named or written by each of two units, bar a file
+  both write (that is a `write-overlap`); a test names a path by a whole path
+  piece, not a substring.
 
 **wave baseline**:
 (plan 2026-11-19-swarm-parallel, unit sp-docs) — the commit the orchestrator
