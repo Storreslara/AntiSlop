@@ -274,6 +274,9 @@ Amended (0.32.0): `stop-gate.sh` exits at once under `off` and runs no test+lint
   pending-review flag stands. Distinct from the [[advisory-reviewer axis]] —
   the two govern different questions (how many units, vs. how many
   reviewers on one unit) and are not in tension with each other.
+  (unit sp-docs, 2026-11-20) The invariant holds outside a wave. Inside a
+  [[wave]] several units are mid-review at once, each with its own flag;
+  see [ADR-0048](docs/adr/0048-wave-dispatch-with-per-unit-review.md).
 
 **advisory-reviewer axis**:
 (unit item10-1, 2026-09-26) — orthogonal to the [[unit-exclusivity axis]]:
@@ -569,7 +572,10 @@ _Avoid_: nine-element contract (the form task-master wrote)
   end while units remain; the orchestrator re-dispatches the same persona
   fresh, citing the path, but only on checkpoint progress: the cited path has
   a newer commit than at that persona's previous checkpoint, otherwise the
-  orchestrator surfaces to the user. It is neither a
+  orchestrator surfaces to the user. (unit sp-docs, 2026-11-20) "Wave end"
+  here is task-master's historical turn boundary: since the swarm-parallel
+  plan, a [[wave]] is a set of units dispatched together, a different thing.
+  It is neither a
   cutoff nor a failure: it counts toward no FAIL record, 2-FAIL cap or ladder
   step, and it is distinct from the WIP sentinel (`touch .claude/.wip`), which
   marks work in progress rather than a planned turn boundary.
@@ -1934,3 +1940,62 @@ Retired (0.32.0): the channel is gone and `human-decision-gate.sh` is a stub tha
   `.claude/persona-config.json`, and `--update` and config drift keep reporting
   the divergence as they do today. _Avoid_: "drift" (config drift is the
   separate check that still reports it), "local fork", "override".
+
+**wave**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — a set of 2 or 3 units the
+  orchestrator dispatches together, each writer in its own git worktree, after
+  a passing [[wave proof]] and one owner approval. Each unit is reviewed on its
+  own; the units then merge through the [[join step]]. Outside a wave, units
+  run one at a time. Not task-master's "wave end" (see [[dispatch checkpoint]]).
+  _Avoid_: batch, parallel run
+
+**swarm**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — the lead-programmers of one
+  [[wave]] while they are in flight.
+_Avoid_: agent-teams mode (that is the separate team-lead gear, not a swarm)
+
+**wave plan**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — the summary the orchestrator
+  puts to the owner before a [[wave]]: the units, the [[wave proof]] lines, the
+  owners of shared files and the dispatch count against sequential. No fan-out
+  happens before the owner approves it. spec-master's `## Waves` section is
+  only a proposal; the approved wave plan is this summary.
+
+**wave proof**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — the verdict of
+  `bin/wave-proof.sh <contract>...`, which reads each contract's
+  `## Affected files` and `## Depends on` and prints `proof: pass units=<ids>`
+  or `proof: fail <kind>` lines (width, gating-off, lane, release-file,
+  write-overlap, registry, test-read, order). It is read-only. The orchestrator
+  re-runs it before fan-out and refuses on any fail.
+
+**wave baseline**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — the commit the orchestrator
+  records as `Wave baseline: <sha>` from `git rev-parse HEAD` on a clean tree
+  and gives every writer of a [[wave]] as its dispatch baseline. A worktree
+  writer starts with `git reset --hard <baseline>`, because its worktree is
+  based on `origin/master`, not on local HEAD.
+
+**join step**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — the merge after a [[wave]]:
+  `bin/wave-join.sh` re-judges each branch's scope against its contract and
+  builds the ref `refs/heads/wave/<id>` with plumbing only, never writing the
+  work tree. The orchestrator then runs
+  `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<id>`,
+  removes the worktrees as a separate step, and the join unit's writer
+  regenerates the `.claude/` copies with `node bin/cli.js --update --force-render`
+  and commits them. The join unit also owns the [[release file]]s and any
+  [[append-only registry]] the wave touched.
+
+**release file**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — `CHANGELOG.md`,
+  `.claude-plugin/plugin.json` or `package.json`, the files every release
+  edits. In a [[wave]] no content unit lists one; the wave proof fails a unit
+  that does (`proof: fail release-file`), and the join unit adds the entries.
+
+**append-only registry**:
+(plan 2026-11-19-swarm-parallel, unit sp-docs) — a file that every unit adds
+  lines to and none rewrites, so concurrent edits collide only textually;
+  `tests/validate.sh` is the one the wave proof knows. Two units of a wave may
+  not both list it (`proof: fail registry`) unless the join unit owns it
+  (`--join-owns <path>`).

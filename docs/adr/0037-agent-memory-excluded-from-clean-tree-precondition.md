@@ -142,3 +142,5 @@ discipline exists to prevent.
   of the whole-tree rationale quoted verbatim above.
 - `docs/plans/2026-09-27-agent-memory-dirt-blocks-pass.md` — the finalized
   spec this ADR records the decision from (Step 3).
+
+2026-11-20: the whole-tree rationale quoted above (only one unit is ever mid-review) is superseded for waves by [ADR-0048](0048-wave-dispatch-with-per-unit-review.md), `wave-dispatch-with-per-unit-review.md`.

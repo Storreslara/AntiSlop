@@ -20,3 +20,5 @@ Two protections cost more than they caught. The ESCALATE-TO-HUMAN verdict, with 
 - Any agent can write review markers or the harness's own config and audit files through Bash without a pre-block. A marker forged during a writer dispatch is caught at that writer's stop; a forgery at any other time is not. `bin/audit-seal-verify.sh` still detects audit-log tampering on demand.
 - The stop gate no longer runs test and lint at Stop (the reviewer's single `validate.sh` run covers it), no longer gates microworld reruns, no longer checks config drift, and no longer scopes review per unit through review-join stamps (the protocol already allows one unit mid-review).
 - Removing the two inert hooks.json registrations needs the A/B harness changed first.
+
+2026-11-20: the clause that per-unit review scoping through review-join stamps is unneeded because only one unit is ever mid-review is superseded for waves by [ADR-0048](0048-wave-dispatch-with-per-unit-review.md), `wave-dispatch-with-per-unit-review.md`.
