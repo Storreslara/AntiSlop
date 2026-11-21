@@ -33,3 +33,4 @@
 - [Marker sweep: head hides summary](technique_marker_sweep_head_hides_summary.md) — grep|head on --notes drops the spec=N summary; missing summary ≠ no note; background + tail --pid
 - [update-index: one flag per call](technique_update_index_one_flag_per_call.md) — combined --no-skip-worktree --assume-unchanged leaves skip-worktree set; split the calls
 - [sed range one-line overrun](technique_sed_range_one_line_overrun.md) — /a/,/b/ skips the end test on the start line; one-line arrays overrun, use awk with exit
+- [Plumbing join, measured](technique_git_plumbing_join_measured.md) — temp-index merge holds; ff-only overwrites ignored files without --no-overwrite-ignore; commit-tree skips hooks/signing
