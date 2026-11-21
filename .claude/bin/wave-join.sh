@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): plumbing-only join; builds one squash commit per unit on HEAD in a temporary index and creates refs/heads/wave/<id>, writing nothing else. Usage: wave-join.sh <id> <baseline> <contract>:<branch>...
+# wave-join.sh (sp-join): plumbing-only join; builds one squash commit per unit on HEAD in a temp index, with an empty scratch dir as GIT_WORK_TREE and cwd, and creates refs/heads/wave/<id>; writes only temp files, objects, that ref and its reflog. Usage: wave-join.sh <id> <baseline> <contract>:<branch>...
 set -uo pipefail
 for v in $(compgen -e); do
   case "$v" in GIT_AUTHOR_NAME|GIT_AUTHOR_EMAIL|GIT_AUTHOR_DATE|GIT_COMMITTER_NAME|GIT_COMMITTER_EMAIL|GIT_COMMITTER_DATE) ;; GIT_*) unset "$v" ;; esac
@@ -42,7 +42,9 @@ for i in "${!ids[@]}"; do
   done < <(g diff-tree -r -z --no-renames --name-only "$base" "${shas[$i]}")
 done
 [ "$bad" = 0 ] || exit 1
-export GIT_INDEX_FILE="$W/index"
+gd="$(g rev-parse --absolute-git-dir)" || unmeasurable "no git dir"
+export GIT_DIR="$gd" GIT_INDEX_FILE="$W/index" GIT_WORK_TREE="$W/wt"
+mkdir "$GIT_WORK_TREE" && cd "$GIT_WORK_TREE" || unmeasurable "no scratch work tree"
 g read-tree "$head" || unmeasurable "read-tree failed"
 last="$head"; merged=()
 for i in "${!ids[@]}"; do
@@ -62,7 +64,7 @@ for i in "${!ids[@]}"; do
   merged+=("join: merged $u $last")
 done
 g update-ref "$ref" "$last" "" || unmeasurable "update-ref failed $ref"
-unset GIT_INDEX_FILE
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE; cd "$top" || unmeasurable "cd $top"
 printf '%s\n' "${merged[@]}"
 echo "join: ref wave/$id $last"
 echo "join: regen needed"

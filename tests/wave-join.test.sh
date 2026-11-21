@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-15), each in a throwaway repo; every case also asserts the join changed nothing but refs/heads/wave/<id>.
+# wave-join.sh (sp-join): (wj-1) to (wj-17), each in a throwaway repo; every case also asserts the snapshot below is unchanged and no wave/ ref appeared on a refusal.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -27,11 +27,12 @@ branch() { # <name> <file>=<content>...   (committed on a branch from $base, bac
   for kv in "$@"; do mkdir -p "$(dirname "${kv%%=*}")"; echo "${kv#*=}" > "${kv%%=*}"; done
   git add -A && git commit -qm "$b" && git checkout -q main
 }
-# snap: .git/index bytes, refs other than wave/, worktree list, sha256 of every work-tree file (ignored included, .git excluded)
+# snap: .git/index bytes, refs other than wave/, worktree list, type/name/link target of every work-tree path, sha256 of every work-tree file (ignored included, .git excluded)
 snap() {
   sha256sum < .git/index
   git for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/heads/wave/'
   git worktree list --porcelain
+  find . -path ./.git -prune -o -printf '%y %p %l\n' | sort
   find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 -r sha256sum
 }
 waves() { git for-each-ref --format='%(refname) %(objectname)' refs/heads/wave refs/heads/wave/; }
@@ -188,6 +189,24 @@ run env GIT_LITERAL_PATHSPECS=1 GIT_INDEX_FILE="$T0/named-index" GIT_WORK_TREE="
 want "(wj-15) done" 0 'join: done units=u1'
 unchanged "(wj-15)"
 [ "$(changed w15)" = a.txt ] && [ ! -e "$T0/named-index" ] && [ -z "$(ls -A "$T0/elsewhere")" ] && ok "(wj-15) no .claude/ path, named index absent" || bad "(wj-15) $(changed w15)"
+
+for kind in file symlink; do
+  newrepo; printf -- '- `d/new`\n' | tee -a c/u1.md >> c/u2.md; recommit dnew
+  if [ "$kind" = file ]; then branch b1 d/new=1
+  else git checkout -q -b b1 "$base"; mkdir d; ln -s ../a.txt d/new; git add -A; git commit -qm b1; git checkout -q main; fi
+  branch b2 d/new=2
+  j w16 "$base" c/u1.md:b1 c/u2.md:b2
+  want "(wj-16) $kind add/add conflict" 1 'join: conflict u2 d/new'
+  refused "(wj-16) $kind"
+  [ ! -e d ] && [ ! -L d/new ] && ok "(wj-16) $kind no d/ written" || bad "(wj-16) $kind d/ written: $(ls -lA d 2>&1)"
+done
+
+newrepo; printf -- '- `d/new`\n' >> c/u1.md; recommit dnew
+branch b1 d/new=b; mkdir d; echo h > d/new; git add d/new; git commit -qm head-adds; rm d/new
+j w17 "$base" c/u1.md:b1
+want "(wj-17) conflict" 1 'join: conflict u1 d/new'
+refused "(wj-17)"
+[ ! -e d/new ] && ok "(wj-17) locally deleted d/new stays deleted" || bad "(wj-17) d/new recreated: $(cat d/new)"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0
