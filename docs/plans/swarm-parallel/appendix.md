@@ -123,3 +123,69 @@ Self-check:
 - CHK30: Is it decided whether running criteria through precheck in a worktree is sanctioned? — FAIL (missing) — converted to Open Question 2
 - CHK31: Is it decided that blind path gates are acceptable for waves? — FAIL (missing) — converted to Open Question 3
 - CHK32: Are the plan and every contract within the size caps? — PASS (`bash tests/plan-size-cap.test.sh` exit 0)
+
+## sp-join redesign (2026-11-20, after FAIL 9; `contracts/sp-join-fix9.md`)
+
+Owner decision: the join is plumbing only; it builds the merge in a temporary index, creates `refs/heads/wave/<id>` and writes nothing else; the orchestrator fast-forwards, removes worktrees and has the regeneration done as separate steps (plan U6 item 7, A4). Measured on git 2.43 in scratch repos before writing the contract: `apply --3way --cached` on a temp index applies cleanly and leaves conflicts as stages 1-3 there, with the real index byte-identical and an assume-unchanged local edit untouched; `commit-tree` runs no hook and ignores `commit.gpgSign`; `update-ref <ref> <sha> ""` refuses an existing ref and fails when a `wave` branch exists; plain `git merge --ff-only` silently overwrites an ignored `.env` at a path the wave adds, `--no-overwrite-ignore` refuses it; `merge --ff-only` refuses an assume-unchanged edit to a path it updates.
+
+Clarifications (scorecard unchanged; categories 6 and 7 reopened as Partial, closed below):
+- 2026-11-20 Technical constraints & tradeoffs: Q Patch the user's tree, or build the merge with plumbing? → A: plumbing into a new `wave/<id>` ref, the orchestrator fast-forwards (owner)
+- 2026-11-20 Technical constraints & tradeoffs: Q Is the first join commit's parent the baseline or HEAD? → A (self-resolved): HEAD at join start, the baseline required to be its ancestor, so a reviewer's agent-memory commit after the baseline cannot make the fast-forward fail
+- 2026-11-20 Edge cases / failure handling: Q Does `git merge --ff-only` alone keep local work? → A (self-resolved, measured): no, it overwrites an ignored file the wave adds; the step is `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<id>`
+- 2026-11-20 Edge cases / failure handling: Q Is the whole-tree dirty check still needed? → A (self-resolved): no; the join writes no tree and (wj-10) pins that dirty and hidden state survives; the fast-forward is the guard
+- 2026-11-20 Edge cases / failure handling: Q What makes a join commit fail, now that hooks and signing do not run? → A (self-resolved, measured): a missing identity (`user.useConfigOnly`) and a `wave` branch blocking the ref, (wj-11)
+- 2026-11-20 Functional scope & success criteria: Q Who runs and commits the regeneration after the fast-forward? → A: Open Question 4 (recommended: the join unit's writer)
+
+Case table for `sp-join-fix9` (every case also asserts the snapshot: `.git/index` bytes read before any `git status`, `for-each-ref` output bar `refs/heads/wave/`, `worktree list --porcelain`, sha256 of every work-tree file, ignored ones included, `.git/` excluded):
+
+| Case | Setup | Asserts |
+|------|-------|---------|
+| wj-1 | b1, b2 on two listed files | rc 0, `join: ref wave/<id>`, ref log `b2 (u2)` then `b1 (u1)` on HEAD, content; then `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<id>` exit 0 |
+| wj-2 | b1, b2 both edit `shared.txt` | rc 1, `join: conflict u2 shared.txt`, no `merged` line, no ref |
+| wj-3 | branch not from baseline | rc 1, `join: base`, no ref |
+| wj-4 | unlisted path | rc 1, `join: scope`, no ref |
+| wj-5 | both protected sources, listed | rc 1, both `join: protected` lines, no ref |
+| wj-6 | both branches edit `.claude/x.md`; stub `bin/cli.js` writes a marker | rc 0, ref tree has no `.claude/` change, `join: regen needed`, no marker |
+| wj-7 | usage; id `a/b`; existing `wave/<id>` (sha unchanged); bad baseline; baseline not in HEAD; no branch; contract absent | rc 2, `join: unmeasurable` each, no new ref |
+| wj-8 | unit worktree with untracked `notes.txt`, default and `status.showUntrackedFiles=no` | rc 0, `join: worktree u1 <pwd -P path> b1`, worktree bytes and branch kept |
+| wj-9 | `hooks/hooks.json` and `other.txt` renamed into `.claude/` | rc 1, `join: protected`, `join: scope`, no ref |
+| wj-10 | memory edit, staged edit, untracked, deleted dir, i-t-a; a dirty tracked file; an assume-unchanged edit | conflicting pair rc 1 and single unit rc 0, snapshot unchanged both times |
+| wj-11 | `user.useConfigOnly`, no email (`HOME`, `XDG_CONFIG_HOME` at the repo); a `wave` branch | rc 2, `join: unmeasurable`, no `merged` line, no ref |
+| wj-12 | `diff.noprefix`, listed `x/hooks/hooks.json` | ref changes `x/hooks/hooks.json` only |
+| wj-13 | untracked `.env` under `status.showUntrackedFiles=no`; listed `.gitignore` emptied over ignored `.env`; tracked `.env` added over an ignored one | `.env` not in the ref (first two); the ff of wj-1 refuses (third); `.env` bytes kept |
+| wj-14 | tag `b1` shadowing branch `b1` | branch content merged |
+| wj-15 | `GIT_LITERAL_PATHSPECS=1`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`, `GIT_CONFIG_COUNT` set; a failing `reference-transaction` hook; branch edits `.claude/settings.json` | rc 0, ref has no `.claude/` path, the named index file absent |
+
+Incumbent baseline (FAIL block, defect, revised criterion that detects it, original criterion kept):
+
+| FAIL block | Defect | Revised | Kept |
+|------------|--------|---------|------|
+| 20:20:13Z | rename bypasses protected/scope | C1 wj-9 | sp-join C1 |
+| 20:20:13Z | conflict reset destroys memory edits | C1 wj-10 (edit), C2 | sp-join C1 |
+| 20:20:13Z | failed commit unchecked | C1 wj-11 | sp-join C1 |
+| 20:34:48Z | staged plus unstaged memory lost | C1 wj-10 (staged) | fix1 C1 |
+| 20:55:05Z | i-t-a memory file deleted | C1 wj-10 (i-t-a) | fix2 C1 |
+| 21:15:34Z | deleted memory dir restored | C1 wj-10 (deleted) | fix3 C1 |
+| 21:53:04Z | `diff.noprefix` path shift | C1 wj-12 | fix4 C1 |
+| 21:53:04Z | `status.showUntrackedFiles=no` hides untracked | C1 wj-13 | fix4 C1 |
+| 22:09:43Z | regen `add -A` commits un-ignored file | C1 wj-6, wj-13; C2 | fix5 C1 |
+| 22:09:43Z | regen output not protected-checked | C1 wj-6 | fix5 C1 |
+| 22:32:58Z | ignored file un-ignored by regen | C1 wj-6, wj-13 | fix6 C1 |
+| 22:46:31Z | worktree removal deletes untracked | C1 wj-8; C2 | fix7 C1 |
+| 01:10:43Z | reset discards assume-unchanged edits | C1 wj-10 (assume-unchanged); C2 | fix8 C1 |
+| 01:10:43Z | `GIT_LITERAL_PATHSPECS` lets `.claude/` land | C1 wj-15 | fix8 C1 |
+| roast 21:53:04Z | tag shadows branch | C1 wj-14 | fix5 C1 |
+
+Residual, noted only: a user-configured merge driver (`.gitattributes` plus `merge.<name>.driver`) still runs inside `apply --3way`; it is user configuration, like the hooksPath and filter notes of FAIL 9.
+
+Self-check:
+- CHK33: Does every defect of all nine FAIL blocks have a detecting case? — PASS (incumbent table)
+- CHK34: Do fix9's output lines and U6 item 7 agree on what the orchestrator does after `join: done`? — PASS
+- CHK35: Does fix9 C2 still fail under its own `mutation:` line? — PASS (measured: 3 on the committed script, 1 on `g reset -q --hard x`, 0 on plumbing-only lines)
+- CHK36: Does fix9 C1 fail under its mutation? — PASS (without `GIT_INDEX_FILE` the conflict leaves stages in the real index, so wj-2's snapshot differs)
+- CHK37: Does fix9 C4 still fail under its own `mutation:` line, given the recorded host-class units touching `.claude/persona-config.json`? — FAIL (missing) — revised in place
+- CHK38: Is it decided who runs and commits the regeneration? — FAIL (missing) — converted to Open Question 4
+- CHK39: Do U7, A4, sp-wave and sp-docs agree on `wave-join.sh <wave-id> <baseline>` and `wave/<wave-id>`? — PASS
+- CHK40: Are the plan and every contract within the size caps? — PASS (`bash tests/plan-size-cap.test.sh` exit 0)
+
+Open Question 1 as asked (moved from the plan 2026-11-20 for size): no shipped ledger command stores a free-text prediction without a patch (S0). Options: (a) recommended default, no code: `open-problem` with the prediction in the problem's name (at most 200 bytes), as shown under S0; (b) an optional `--note "<text>"` on `open-problem`, a ledger data-shape change, which answer 3 (2026-11-20) excluded; (c) record nothing in the ledger; Decision 10 is the record and S0 is dropped. Answered (a).

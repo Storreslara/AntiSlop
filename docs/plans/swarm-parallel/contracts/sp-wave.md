@@ -1,7 +1,7 @@
 Unit: sp-wave
 
 ## Objective
-Plan U6 (amended, A1-A5) of `docs/plans/2026-11-19-swarm-parallel.md`: write its items 1-7 as `## Wave dispatch` in `agents/orchestrator.md`, before `## Default feature pipeline`, each criterion 1 literal on exactly one line; name reviewer and scribe "(if present)", unbackticked. Then its `templates/persona-protocol.md` edits: a "Review ownership" paragraph opening `In a wave (subagent-orchestrator mode only)` that says the reviewer runs every check from the unit's worktree; in "Review markers", `Only one unit is ever mid-review` gains ` outside a wave` on its line. Keep every pinned phrase. Regenerate copies. One `[Unreleased]` bullet naming `sp-wave`, no `c41_pattern` phrase.
+Plan U6 (A1-A5; item 7 re-amended 2026-11-20) of `docs/plans/2026-11-19-swarm-parallel.md`: write its items 1-7 as `## Wave dispatch` in `agents/orchestrator.md`, before `## Default feature pipeline`, each criterion 1 literal on one line; name reviewer and scribe "(if present)", unbackticked. Then `templates/persona-protocol.md`: a "Review ownership" paragraph opening `In a wave (subagent-orchestrator mode only)` saying the reviewer checks from the unit's worktree; in "Review markers", `Only one unit is ever mid-review` gains ` outside a wave`. Keep pinned phrases; regenerate copies. One `[Unreleased]` bullet naming `sp-wave`, no `c41_pattern` phrase.
 
 ## Depends on
 - sp-join
@@ -25,7 +25,7 @@ Criterion 3's suites; edit none.
 - `adapters/`, `agents/reviewer.md`, `bin/wave-join.sh`
 
 ## Acceptance criteria
-1. run: `for p in '## Wave dispatch' 'wave-proof.sh <contract>' 'isolation: "worktree"' 'Wave baseline: <sha>' 'git reset --hard <start>' '--criterion <n>' 'Worktree: <path>' 'wave-join.sh <baseline>' 'refuse fan-out' 'stops only the units that depend on it' 'no agent-memory commit'; do [ "$(grep -cF -- "$p" agents/orchestrator.md)" = 1 ] || echo "$p"; done`
+1. run: `for p in '## Wave dispatch' 'wave-proof.sh <contract>' 'isolation: "worktree"' 'Wave baseline: <sha>' 'git reset --hard <start>' '--criterion <n>' 'Worktree: <path>' 'wave-join.sh <wave-id> <baseline>' 'merge --ff-only --no-overwrite-ignore --no-autostash wave/<wave-id>' '--untracked-files=all --ignored' 'refuse fan-out' 'stops only the units that depend on it' 'no agent-memory commit'; do [ "$(grep -cF -- "$p" agents/orchestrator.md)" = 1 ] || echo "$p"; done`
    exit: 0
    stdout: empty
    mutation: drop the reset sentence → prints `git reset --hard <start>`.

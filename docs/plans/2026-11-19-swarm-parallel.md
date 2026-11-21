@@ -27,7 +27,7 @@ Goal clauses (each maps to a unit criterion; appendix CHK1-CHK11):
 - G5. A script proves a wave independent: write sets, test readers, ordering, release files, registries, width, lanes, gating (U4).
 - G6. spec-master writes waves and dependency edges into plans and contracts (U5).
 - G7. The orchestrator shows the wave plan, gets one approval, fans out, reviews per unit (U6).
-- G8. A join step rebases passed branches in plan order and owns release files and registries (U7).
+- G8. A join step squash-merges passed branches in plan order into a new ref and owns release files and registries (U7).
 - G9. The ledger holds a prediction before the first gate change (S0); glossary and ADR record the change (U8).
 
 ## Decisions
@@ -85,40 +85,19 @@ Lanes are measured per contract file with `bash .claude/bin/unit-size.sh <unit> 
 Every hook unit's last criterion is `bash tests/validate.sh` (Bash tool timeout 600000), exit 0.
 
 ### S0 sp-ledger — ledger prediction before the first gate change (orchestrator step)
-Run by the orchestrator after crsi-memory and crsi-followups land. Checked 2026-11-20 against the shipped CLI
-(`node bin/improvement-ledger.js --help`): no command stores a free-text prediction without a patch. `propose` needs a
-`--patch` that passes `git apply --check` and a `--predict` metric from `fail_rate`, `cap_hit_rate`, `refuted_rate`,
-`escaped_rate`, and refuses every `hooks/` target as a closed surface (`bin/improvement-ledger.js:283-286,348`);
-`decide --reason` needs an existing attempt; `open-problem "<root cause>"` stores one free-text name of at most 200
-bytes and no prediction field. The ledger file `.claude/improvement-ledger/ledger.json` is gitignored per-clone state
-(`.gitignore:41`); the durable record of the prediction is Decision 10. Owner, 2026-11-20 (Open Question 1, option a):
-the prediction text is the problem name, no ledger code change. Contract: `swarm-parallel/contracts/sp-ledger.md`.
-The step (`init` first when the clone has no ledger):
-`node .claude/bin/improvement-ledger.js open-problem "units run one at a time; swarm predicts R_wall < 1 and R_tokens <= 1.2 over the first 10 wave units"`
-prints a problem id, exit 0. Because the ledger is per-clone, the contract's criteria run the same command on a temp
-project (`--project <tmp>`, jq count `1`) and check this line's text, so they pass on a fresh clone.
+Done. The orchestrator stored the prediction as an `open-problem` name (Open Question 1, option a; no ledger code
+change): `units run one at a time; swarm predicts R_wall < 1 and R_tokens <= 1.2 over the first 10 wave units`.
+The ledger is gitignored per-clone state, so Decision 10 is the durable record. Text trimmed 2026-11-20 for size;
+CLI evidence and criteria are in `swarm-parallel/contracts/sp-ledger.md`.
 
 ### U0a sp-probe — worktree probe dispatch (measurement, no master deliverable)
-The orchestrator dispatches one lead-programmer with `isolation: "worktree"` and `Unit: sp-probe`. In its worktree it
-runs the contract's probe commands (`pwd`, `git rev-parse --show-toplevel HEAD`, `printenv CLAUDE_PROJECT_DIR`,
-`ls -a .claude`, `ls .claude/reviewed .claude/bookkeeping`), writes their output to `probe/in-agent.txt`, commits
-it on the worktree branch, and reports branch, sha and output verbatim. After its stop the orchestrator runs the
-contract's read-only main-clone probes (flag files, last `scope-gate.log` and `dispatch-baseline.log` lines,
-`git worktree list`, `git branch --contains <sha>`) and skips the probe's flag with
-`bash .claude/bin/unit-bookkeeping.sh flag skip sp-probe measurement dispatch`. No reviewer: nothing lands on master.
-AC (orchestrator-run, from the main clone): 1. `git branch --all --contains <sha> | grep -c .` prints at least `1`;
-2. `git show <sha>:probe/in-agent.txt | grep -cE '^== (pwd|toplevel|head|project_dir|ls) ==$'` prints `5`.
+Done. One lead-programmer with `isolation: "worktree"` ran the probe commands in its worktree and committed
+`probe/in-agent.txt` on its branch; the orchestrator ran the read-only main-clone probes; no reviewer. Probe list and
+criteria: `swarm-parallel/contracts/sp-probe.md` (trimmed 2026-11-20 for size).
 
 ### U0b sp-record — record the spike result (small)
-Affected: `docs/plans/swarm-parallel/spike-result.md` only. The dispatch pastes U0a's report and the main-clone
-probe output. The file holds one `key: value` line per field: `project_dir_in_agent`, `toplevel_in_agent`,
-`head_in_agent`, `head_main`, `flag_location` (main|worktree|none), `scope_gate_log` (main|worktree|none),
-`scope_gate_verdict` (allow|block|none), `baseline_head` (sha), `baseline_is_worktree_base` (yes|no),
-`reviewed_visible_in_worktree` (yes|no), `bookkeeping_visible_in_worktree` (yes|no), `branch`,
-`verdict` (proceed|revise). Rule written in the file: `proceed` iff `flag_location: main`, `scope_gate_log` is not
-`none` and `baseline_is_worktree_base: yes` or the file names the one hook that must re-read its baseline.
-AC: 1. `grep -cE '^(project_dir_in_agent|toplevel_in_agent|head_in_agent|head_main|flag_location|scope_gate_log|scope_gate_verdict|baseline_head|baseline_is_worktree_base|reviewed_visible_in_worktree|bookkeeping_visible_in_worktree|branch): [^<[:space:]]' docs/plans/swarm-parallel/spike-result.md`
-prints `12`; mutation: delete one line → `11`. 2. `grep -cE '^verdict: (proceed|revise)$' <same file>` prints `1`.
+Done. `docs/plans/swarm-parallel/spike-result.md` holds one `key: value` line per probe field and `verdict: revise`,
+which triggered the Convergence follow-ups below. Field list, rule and criteria: `swarm-parallel/contracts/sp-record.md`.
 
 ### U1 sp-flags — the flag names its unit; reviewer stop clears its own (full)
 `hooks/scripts/stop-gate.sh` sets `writer_unit` from the lane record it already reads, and on a reviewer stop sets
@@ -192,11 +171,11 @@ AC (the contract pins exact counts measured at its baseline): 1. `grep -cF '## W
 4. The writer's first command is `git reset --hard <start>` (the baseline; for a fix, the unit's branch), then `git rev-parse HEAD`; it runs criterion n as `bash .claude/bin/review-precheck.sh <unit> <baseline> --contract <path> --criterion <n>`, one simple command per call, no agent-memory commit. A refused reset or precheck parks the wave.
 5. Review each unit as it reports; the reviewer dispatch adds `Worktree: <path>` and the baseline; a fix dispatch quotes the `.fail` defects.
 6. A parked or exhausted unit stops only the units that depend on it; an amended contract re-runs the proof before the join.
-7. Then `bash .claude/bin/wave-join.sh <baseline> <contract>:<branch>...` in plan order; a `join: conflict|scope|protected|base` line goes to that unit's reviewer for a FAIL (Decision 9), and the join re-runs without it. Then the join unit's writer, then one scribe (if present).
+7. Then `bash .claude/bin/wave-join.sh <wave-id> <baseline> <contract>:<branch>...` in plan order; it only creates `wave/<wave-id>`. A `join: conflict|scope|protected|base` line goes to that unit's reviewer for a FAIL (Decision 9); the join re-runs without it under a new id. After `join: done`, as separate steps: `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<wave-id>` (a refusal parks the wave); `git worktree remove` for each `join: worktree` path only if `git -C <path> status --porcelain --untracked-files=all --ignored` prints nothing; the join unit's writer runs `node bin/cli.js --update --force-render` (Open Question 4); then one scribe (if present).
 `templates/persona-protocol.md`: "Review ownership" gains `In a wave (subagent-orchestrator mode only)` (per-unit flags; the reviewer checks from the unit's worktree); "Review markers" reads `Only one unit is ever mid-review outside a wave`. Adapters untouched. AC: `sp-wave.md`.
 
 ### U7 sp-join — the join step (full; amended 2026-11-20, A4)
-`bin/wave-join.sh` plus shipped copy, per A4: checks every unit first, then one squash commit per unit, stopping at the first `join: conflict`; regenerates derived copies once; removes worktrees, keeps branches. Suite `tests/wave-join.test.sh` (wj-1)-(wj-8). AC: `sp-join.md`.
+`bin/wave-join.sh` plus shipped copy, per A4 (redesigned 2026-11-20 after FAIL 9): checks every unit first, then builds one squash commit per unit on HEAD in a temporary index, stopping at the first `join: conflict`, and creates `refs/heads/wave/<id>`; it never writes the work tree, the index, a worktree or another ref. Suite `tests/wave-join.test.sh` (wj-1)-(wj-15). AC: `sp-join-fix9.md`.
 
 ### U8 sp-docs — glossary and ADR (scribe; amended 2026-11-20)
 `CONTEXT.md`: **wave**, **swarm** (_Avoid_: for agent-teams mode), **wave plan**, **wave proof**, **join step**, **release file**, **append-only registry**, **wave baseline**; a dated line in **unit-exclusivity axis**; in **dispatch checkpoint**, "wave end" marked task-master's historical turn boundary. New ADR "Wave dispatch with per-unit review" records F1-F4 and A1-A4, superseding ADR-0044's review-join rationale clause and ADR-0037's whole-tree rationale; each gets a dated pointer line. AC: `sp-docs.md`.
@@ -212,29 +191,24 @@ F4. The harness refuses compound Bash commands (`;`, `&&`, redirects) in a workt
 A1. **Start point** (F1): the writer resets to the named start (U6 item 4). Rejected: pushing master to origin (publishes; base rule measured once); orchestrator-made worktrees (no harness isolation).
 A2. **Criteria in a worktree** (F4): `review-precheck.sh --criterion`, one command reading the baseline contract (Open Question 2).
 A3. **Review from the worktree** (F2, F3): precheck `scope:` lines replace the blind stop gate; `.fail` defects travel in the fix dispatch.
-A4. **The join re-judges scope** (F2): `sp-join.md` checks base, scope and two protected sources before any merge, then squash-applies diffs without `.claude/`, so no branch's `.claude/` edit lands or conflicts. Replaces "rebase and fast-forward".
+A4. **The join re-judges scope** (F2): `sp-join.md` checks base, scope and two protected sources before any merge, then squash-applies diffs without `.claude/`, so no branch's `.claude/` edit lands or conflicts. Replaces "rebase and fast-forward". 2026-11-20 (owner, after FAIL 9): the join is plumbing only and creates `wave/<id>`; the orchestrator fast-forwards, removes worktrees and has the regeneration run as separate steps (U6 item 7); no wave step relies on the join touching the tree.
 A5. **Order**: sp-join, sp-wave (its prose names the join script), sp-docs.
 
 ## Open Questions
 
-1. **How S0 stores the prediction text** (from CHK20; Decision 10). Answered 2026-11-20 (owner): option (a); S0
-   section and `sp-ledger` contract. Question as asked: no shipped ledger command stores a free-text
-   prediction without a patch (S0). Options: (a) recommended default, no code: `open-problem` with the prediction in
-   the problem's name (at most 200 bytes), as shown under S0; the name is the problem's root-cause field, so the
-   prediction shares it, and no attempt or surface list exists. (b) The smallest addition: an optional `--note "<text>"`
-   on `open-problem` stored as a `note` string on the problem, one new unit editing `bin/improvement-ledger.js`, its
-   shipped copy and a ledger test; this is a ledger data-shape change, which answer 3 (2026-11-20) excluded, and it
-   would follow crsi-followups' ledger polish on the same file. (c) Record nothing in the ledger; Decision 10 is the
-   record and S0 is dropped. S0's contract was written after the answer.
+1. **How S0 stores the prediction text** (CHK20; Decision 10). Owner (2026-11-20): (a), `open-problem` with the prediction in
+   the problem's name, no ledger code change; the options as asked are in the appendix.
 
 2. **Criteria in a worktree** (A2, F4). Owner: (a). (a) Recommended: as A2; a refused reset or precheck parks the wave. (b) (a) after a probe unit measuring both in a worktree, before sp-wave. (c) Writers run no compound criterion; the reviewer runs them first.
 3. **Blind path gates** (F2). Owner: (a). (a) Recommended: accept, A3 and A4 as backstops, no gate edit. (b) A hook unit before sp-join: `writer-scope-gate.sh` judges the `worktreePath` in the transcript's `.meta.json`. (c) (a), and no unit listing a sensitive path joins a wave.
+4. **Who runs and commits the regeneration** (CHK38, U6 item 7). (a) Recommended: the join unit's writer runs `node bin/cli.js --update --force-render` first and commits the copies with the release entries, reviewed like any unit. (b) The orchestrator runs it and commits only tracked `.claude/` paths by name. (c) The orchestrator runs it and leaves it uncommitted for the join unit's writer.
 
 ## Scribe update hint
 
 - CONTEXT.md (via U8): wave, swarm, wave plan, wave proof, join step, release file, append-only registry;
   amendment to unit-exclusivity axis; historical note on "wave end".
 - ADR: one new ADR (U8). Pointer lines in ADR-0044 and ADR-0037.
+- Knowledge proposal (2026-11-20): **join step** covers the plumbing join creating `wave/<id>` plus the orchestrator's fast-forward, worktree removal and regeneration.
 - Knowledge proposal: `docs/harness-glossary.md` may need `review-dispatch.log` and the per-unit writer stamp.
 
 ## Dispatch section
@@ -249,5 +223,6 @@ Contracts (linked as written; measured lane from `unit-size.sh --contract` under
 - [sp-proof](swarm-parallel/contracts/sp-proof.md): full (files=5, sensitive); after sp-stamp. Amended 2026-11-20: stdout verdict, path-or-basename test-read, `escalation-retired` run in its three modes (3068 bytes).
 - [sp-specwaves](swarm-parallel/contracts/sp-specwaves.md): full (files=2, sensitive: `agents/`; plan expected medium); after sp-proof. Amended 2026-11-20: `escalation-retired` run in its three modes (3070 bytes).
 - [sp-join](swarm-parallel/contracts/sp-join.md), [sp-wave](swarm-parallel/contracts/sp-wave.md), [sp-docs](swarm-parallel/contracts/sp-docs.md): 2026-11-20 (Convergence follow-ups); full (files=5), full (files=3), medium (files=5); all sensitive but sp-docs.
+- sp-join fix contracts: [sp-join-fix9](swarm-parallel/contracts/sp-join-fix9.md) (2026-11-20, plumbing-only redesign after FAIL 9) supersedes fix1-fix8.
 - Every contract is dispatched only after crsi-followups lands (Build precondition); crsi-followups landed 2026-11-20.
 Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-join, sp-wave, sp-docs (A5).
