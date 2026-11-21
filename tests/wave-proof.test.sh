@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-proof.sh (sp-proof): (wp-1) to (wp-9), each in a throwaway repo.
+# wave-proof.sh (sp-proof): (wp-1) to (wp-15), each in a throwaway repo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WP="$ROOT/bin/wave-proof.sh"
@@ -67,6 +67,8 @@ want "(wp-7) test-read by basename" 1 'proof: fail test-read t1:t2 tests/both.te
 mk t3 - $(five t3) lib/baz.js tests/both.test.sh
 run c/t1.md c/t3.md
 want "(wp-7) test written by the other unit" 1 'proof: fail test-read t1:t3 tests/both.test.sh'
+run c/t3.md c/t1.md
+want "(wp-7) test written by the other unit, reversed" 1 'proof: fail test-read t3:t1 tests/both.test.sh'
 printf 'reads foo.js\n' > tests/both.test.sh; git add tests >/dev/null 2>&1
 run c/t1.md c/t2.md
 want "(wp-7) one unit only is clean" 0 'proof: pass units=t1,t2'
@@ -85,6 +87,36 @@ run c/d1.md c/d2.md
 want "(wp-9) order" 1 'proof: fail order d2->d1'
 run c/d2.md c/d1.md
 want "(wp-9) order, other argument order" 1 'proof: fail order d2->d1'
+
+mk n1 - $(five n1) lib/n1.js; mk n2 - $(five n2) lib/n2.js
+mkdir -p tests/fixtures tests/lib
+printf 'lib/n1.js lib/n2.js\n' > tests/fixtures/f.test.sh; printf 'lib/n1.js lib/n2.js\n' > tests/lib/h.sh
+git add tests >/dev/null 2>&1
+run c/n1.md c/n2.md
+want "(wp-10) fixtures and helpers are not tests" 0 'proof: pass units=n1,n2'
+
+printf 'data.js rebar.js lib/foo.jsx\n' > tests/h11.test.sh; git add tests >/dev/null 2>&1
+run c/t1.md c/t2.md
+want "(wp-11) whole path components only" 0 'proof: pass units=t1,t2'
+
+mk v1 - $(five v1) ./shared/x.js; mk v2 - $(five v2) shared/x.js; mk v3 - $(five v3) shared/
+run c/v1.md c/v2.md
+want "(wp-12) ./ dropped" 1 'proof: fail write-overlap v1:v2 shared/x.js'
+run c/v3.md c/v2.md
+want "(wp-12) directory overlap" 1 'proof: fail write-overlap v3:v2 shared'
+
+mk d2 - $(five d2); mk d3 '`d2`' $(five d3)
+run c/d3.md c/d2.md
+want "(wp-13) backticked Depends" 1 'proof: fail order d2->d3'
+
+mk p1 - $(five p1) shared/x.js; mk p2 - $(five p2) shared/x.js
+printf 'shared/x.js\n' > tests/h14.test.sh; git add tests >/dev/null 2>&1
+run c/p1.md c/p2.md
+wantno "(wp-14) both-written file is write-overlap only" 'test-read'
+
+N="$(mktemp -d)"; cp -r c "$N/c"
+out="$(cd "$N" && bash "$WP" c/u1.md c/u2.md 2>&1)"; rc=$?; rm -rf "$N"
+want "(wp-15) no git, no test list" 2 'proof: unmeasurable no test list'
 
 run /nonexistent.md
 want "unmeasurable missing" 2 'proof: unmeasurable missing /nonexistent.md'

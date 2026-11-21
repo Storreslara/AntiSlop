@@ -19,18 +19,43 @@ lib="$dir/../hooks/scripts/lib/unit-scope.sh"
 [ -f "$dir/unit-size.sh" ] || unmeasurable "no unit-size.sh"
 { . "$lib"; } 2>/dev/null && declare -F us_entries us_section >/dev/null || unmeasurable "no unit-scope.sh"
 cd "$top" || unmeasurable "no top"
-ids=(); fails=()
+git ls-files -z tests > "$W/ls" 2>/dev/null || unmeasurable "no test list"
+tr '\0' '\n' < "$W/ls" | grep -E '^tests/.*\.test\.(sh|js)$' | grep -v '/fixtures/' | sort -u > "$W/tests" || true
+ov='function ov(x, y) { if (x == y) return x; if (index(y, x "/") == 1) return x; if (index(x, y "/") == 1) return y; return "" }'
+ids=(); fails=(); : > "$W/all"
 for i in "${!cons[@]}"; do
   c="${cons[$i]}"; [ -f "$c" ] || unmeasurable "missing ${orig[$i]}"
   u="$(sed -n 's/^Unit: *//p;' "$c" | head -n 1 | tr -d '\r ')"
   [ -n "$u" ] || unmeasurable "no Unit: in ${orig[$i]}"
-  us_entries "$c" | grep -v '^\.claude/' | sort -u > "$W/e.$i"
+  us_entries "$c" | grep -v '^\.claude/' > "$W/r.$i"
+  sed 's|^\./||; s|/$||' "$W/r.$i" | sort -u > "$W/e.$i"
+  grep '/$' "$W/r.$i" | sed 's|^\./||; s|/$||' | sort -u > "$W/dir.$i" || true
   [ -s "$W/e.$i" ] || unmeasurable "no entries in ${orig[$i]}"
-  us_section "$c" "Depends on" | sed -n 's/^- *\([^ ]*\).*/\1/p' > "$W/d.$i"
+  us_section "$c" "Depends on" | sed -n 's/^- *\([^ ]*\).*/\1/p' | tr -d '`' > "$W/d.$i"
   ids+=("$u")
-  # tests naming a file of this unit: its full path or basename, as a fixed string
-  { cat "$W/e.$i"; sed 's|.*/||' "$W/e.$i"; } | sort -u > "$W/pat.$i"
-  git ls-files -z tests | xargs -0 -r grep -lF -f "$W/pat.$i" -- 2>/dev/null | sort -u > "$W/n.$i" || true
+  awk -v i="$i" -v dirs="$W/dir.$i" 'BEGIN { while ((getline l < dirs) > 0) d[l] = 1 } { print i "\t" $0 "\t" ($0 in d) }' "$W/e.$i" >> "$W/all"
+done
+# paths one unit alone writes: unit, path, is-directory
+awk -F'\t' "$ov"'
+  { u[NR] = $1; p[NR] = $2; d[NR] = $3 }
+  END { for (k = 1; k <= NR; k++) { s = 1; for (m = 1; m <= NR; m++) if (u[m] != u[k] && ov(p[k], p[m]) != "") s = 0; if (s) print u[k] "\t" p[k] "\t" d[k] } }
+' "$W/all" > "$W/own"
+# tests naming one of those paths by a whole component: unit, test
+awk -F'\t' -v own="$W/own" '
+  function ends(x, y) { return length(x) > length(y) && substr(x, length(x) - length(y) + 1) == y }
+  BEGIN { while ((getline l < own) > 0) { split(l, f, "\t"); n++; u[n] = f[1]; p[n] = f[2]; d[n] = f[3]; b[n] = f[2]; sub(/.*\//, "", b[n]) } }
+  { t = $0
+    while ((getline line < t) > 0)
+      while (match(line, /[A-Za-z0-9._\/-]+/)) {
+        k = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH); sub(/^\.\//, "", k)
+        for (m = 1; m <= n; m++)
+          if (k == p[m] || ends(k, "/" p[m]) || index(k, p[m] "/") == 1 || (d[m] != 1 && (k == b[m] || ends(k, "/" b[m])))) hit[u[m] "\t" t] = 1
+      }
+    close(t) }
+  END { for (h in hit) print h }
+' "$W/tests" | sort -u > "$W/named"
+for i in "${!cons[@]}"; do
+  { awk -F'\t' -v i="$i" '$1 == i { print $2 }' "$W/named"; comm -12 "$W/tests" "$W/e.$i"; } | sort -u > "$W/n.$i"
 done
 fail() { fails+=("proof: fail $*"); }
 n="${#cons[@]}"
@@ -52,10 +77,11 @@ joined=0; for o in ${owns[@]+"${owns[@]}"}; do [ "$o" = "$registry" ] && joined=
 for ((a = 0; a < n; a++)); do
   for ((b = a + 1; b < n; b++)); do
     p2="${ids[$a]}:${ids[$b]}"
-    while IFS= read -r p; do fail "write-overlap $p2 $p"; done < <(comm -12 "$W/e.$a" "$W/e.$b")
-    # a test one unit writes or names, that also names a file of the other
+    while IFS= read -r p; do fail "write-overlap $p2 $p"; done < <(
+      awk -v ea="$W/e.$a" "$ov"'BEGIN { while ((getline l < ea) > 0) x[++n] = l } { for (k = 1; k <= n; k++) { o = ov(x[k], $0); if (o != "") print o } }' "$W/e.$b" | sort -u)
+    # a test each unit names or writes, bar one both write (that is write-overlap)
     while IFS= read -r t; do fail "test-read $p2 $t"; done < <(
-      { comm -12 "$W/n.$a" "$W/n.$b"; comm -12 "$W/n.$a" "$W/e.$b"; comm -12 "$W/n.$b" "$W/e.$a"; } | sort -u)
+      comm -12 "$W/n.$a" "$W/n.$b" | comm -23 - <(comm -12 "$W/e.$a" "$W/e.$b"))
     grep -qxF "${ids[$a]}" "$W/d.$b" && fail "order ${ids[$a]}->${ids[$b]}"
     grep -qxF "${ids[$b]}" "$W/d.$a" && fail "order ${ids[$b]}->${ids[$a]}"
   done
