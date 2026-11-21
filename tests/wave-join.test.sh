@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-join.sh (sp-join): (wj-1) to (wj-14), each in a throwaway repo; (wj-6) .claude/ edits land nowhere, `join: regen needed` is printed and no regen command runs; (wj-8) a unit worktree with an untracked notes.txt is left byte for byte, with and without status.showUntrackedFiles=no, a `join: worktree` line names it and its branch still exists; (wj-10) any .claude/agent-memory change stops the join; (wj-12) diff.noprefix and (wj-13) status.showUntrackedFiles=no cannot defeat the checks; (wj-14) a same-named tag cannot shadow a branch.
+# wave-join.sh (sp-join): (wj-1) to (wj-15), each in a throwaway repo; every case also asserts the join changed nothing but refs/heads/wave/<id>.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WJ="$ROOT/bin/wave-join.sh"
@@ -20,129 +20,174 @@ newrepo() { # fresh repo with contracts c/u1.md (a.txt shared.txt) and c/u2.md (
   for f in a.txt b.txt shared.txt .claude/x.md hooks/hooks.json hooks/scripts/harness-integrity-gate.sh other.txt; do echo base > "$f"; done
   git add -A && git commit -qm base && base="$(git rev-parse HEAD)"
 }
+recommit() { git add -A && git commit -qm "$1" && base="$(git rev-parse HEAD)"; }
 branch() { # <name> <file>=<content>...   (committed on a branch from $base, back on main)
   local b="$1" kv; shift
   git checkout -q -b "$b" "$base"
   for kv in "$@"; do mkdir -p "$(dirname "${kv%%=*}")"; echo "${kv#*=}" > "${kv%%=*}"; done
   git add -A && git commit -qm "$b" && git checkout -q main
 }
-run() { out="$(bash "$WJ" "$@" 2>&1)"; rc=$?; }
+# snap: .git/index bytes, refs other than wave/, worktree list, sha256 of every work-tree file (ignored included, .git excluded)
+snap() {
+  sha256sum < .git/index
+  git for-each-ref --format='%(refname) %(objectname)' | grep -v '^refs/heads/wave/'
+  git worktree list --porcelain
+  find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 -r sha256sum
+}
+waves() { git for-each-ref --format='%(refname) %(objectname)' refs/heads/wave refs/heads/wave/; }
+run() { # [env assignments via `env`] -- runs the join, records rc/out and the before/after state
+  local s0 w0; s0="$(snap)"; w0="$(waves)"
+  out="$("$@" 2>&1)"; rc=$?
+  [ "$(snap)" = "$s0" ] && same=1 || same=0
+  [ "$(waves)" = "$w0" ] && noref=1 || noref=0
+}
+j() { run bash "$WJ" "$@"; }
 want() { # <label> <rc> <line>
   [ "$rc" = "$2" ] && grep -qxF -- "$3" <<<"$out" && ok "$1" || bad "$1: rc=$rc out=$out"
 }
 has() { grep -qE -- "$2" <<<"$out" && ok "$1" || bad "$1: no /$2/ in $out"; }
+unchanged() { [ "$same" = 1 ] && ok "$1 snapshot unchanged" || bad "$1 snapshot changed"; }
+refused() { # <label>: no merged line, no wave ref, snapshot unchanged
+  ! grep -q '^join: merged ' <<<"$out" && [ "$noref" = 1 ] && ok "$1 no merged line, no ref" || bad "$1 merged or ref: $out"
+  unchanged "$1"
+}
+blob() { git cat-file -p "wave/$1:$2" 2>/dev/null; }
+changed() { git diff-tree -r -z --no-renames --name-only HEAD "wave/$1" | tr '\0' '\n'; }
 
 newrepo; branch b1 a.txt=one shared.txt=s1; branch b2 b.txt=two
-run "$base" c/u1.md:b1 c/u2.md:b2
+j w1 "$base" c/u1.md:b1 c/u2.md:b2
+w="$(git rev-parse -q --verify refs/heads/wave/w1)"
+want "(wj-1) ref" 0 "join: ref wave/w1 $w"
 want "(wj-1) done" 0 'join: done units=u1,u2'
-has "(wj-1) merged in order" '^join: merged u1 [0-9a-f]{7,}$'
-[ "$(git log --format=%s -3 | sed -n 1,2p | paste -sd'|')" = "chore(wave-join): b2 (u2)|chore(wave-join): b1 (u1)" ] && ok "(wj-1) squash commits" || bad "(wj-1) log: $(git log --format=%s -3)"
-[ "$(cat a.txt b.txt | paste -sd,)" = "one,two" ] && ok "(wj-1) content" || bad "(wj-1) content"
+has "(wj-1) merged" '^join: merged u1 [0-9a-f]{40}$'
+unchanged "(wj-1)"
+[ "$(git log --format=%s -2 wave/w1 | paste -sd'|')" = "chore(wave-join): b2 (u2)|chore(wave-join): b1 (u1)" ] && [ "$(git rev-parse wave/w1~2)" = "$base" ] && ok "(wj-1) two commits on HEAD" || bad "(wj-1) log: $(git log --format=%s -3 wave/w1)"
+[ "$(blob w1 a.txt),$(blob w1 b.txt),$(blob w1 shared.txt)" = "one,two,s1" ] && ok "(wj-1) content" || bad "(wj-1) content"
+git merge -q --ff-only --no-overwrite-ignore --no-autostash wave/w1 && [ "$(cat a.txt)" = one ] && ok "(wj-1) fast-forward" || bad "(wj-1) ff failed"
 
 newrepo; branch b1 shared.txt=s1; branch b2 shared.txt=s2
-run "$base" c/u1.md:b1 c/u2.md:b2
+j w2 "$base" c/u1.md:b1 c/u2.md:b2
 want "(wj-2) conflict" 1 'join: conflict u2 shared.txt'
-has "(wj-2) first merged" '^join: merged u1 '
-[ "$(cat shared.txt)" = s1 ] && [ -z "$(git status --porcelain)" ] && ok "(wj-2) first kept, tree clean" || bad "(wj-2) state: $(git status --porcelain)"
+refused "(wj-2)"
 
 newrepo; git commit -q --allow-empty -m later; base="$(git rev-parse HEAD)"
 git checkout -q -b old HEAD~1; echo x > a.txt; git commit -qam old; git checkout -q main
-run "$base" c/u1.md:old
+j w3 "$base" c/u1.md:old
 want "(wj-3) base" 1 'join: base u1 old'
-[ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-3) nothing merged" || bad "(wj-3) merged"
+refused "(wj-3)"
 
 newrepo; branch b1 a.txt=one; branch b2 other.txt=out
-run "$base" c/u1.md:b1 c/u2.md:b2
+j w4 "$base" c/u1.md:b1 c/u2.md:b2
 want "(wj-4) scope" 1 'join: scope u2 other.txt'
-[ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-4) nothing merged" || bad "(wj-4) merged"
+refused "(wj-4)"
 
-newrepo
-printf -- '- `hooks/hooks.json`\n- `hooks/scripts/harness-integrity-gate.sh`\n' >> c/u2.md; git commit -qam c2; base="$(git rev-parse HEAD)"
+newrepo; printf -- '- `hooks/hooks.json`\n- `hooks/scripts/harness-integrity-gate.sh`\n' >> c/u2.md; recommit c2
 branch b1 a.txt=one; branch b2 hooks/hooks.json=x hooks/scripts/harness-integrity-gate.sh=x
-run "$base" c/u1.md:b1 c/u2.md:b2
+j w5 "$base" c/u1.md:b1 c/u2.md:b2
 want "(wj-5) protected hooks.json" 1 'join: protected u2 hooks/hooks.json'
 want "(wj-5) protected gate" 1 'join: protected u2 hooks/scripts/harness-integrity-gate.sh'
-[ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-5) nothing merged" || bad "(wj-5) merged"
+refused "(wj-5)"
 
-newrepo; mkdir -p bin; printf 'require("fs").writeFileSync(".git/regen-ran", "x\\n")\n' > bin/cli.js
-git add -A && git commit -qm stub && base="$(git rev-parse HEAD)"
+newrepo; mkdir -p bin; printf 'require("fs").writeFileSync(".git/regen-ran", "x\\n")\n' > bin/cli.js; recommit stub
 branch b1 a.txt=one .claude/x.md=b1; branch b2 b.txt=two .claude/x.md=b2
-run "$base" c/u1.md:b1 c/u2.md:b2
-want "(wj-6) done" 0 'join: done units=u1,u2'
+j w6 "$base" c/u1.md:b1 c/u2.md:b2
 want "(wj-6) regen needed" 0 'join: regen needed'
-[ "$(cat .claude/x.md)" = base ] && [ -z "$(git log --format=%H "$base..HEAD" -- .claude)" ] && ok "(wj-6) .claude edits dropped" || bad "(wj-6) .claude: $(git log --stat "$base..HEAD")"
-[ ! -e .git/regen-ran ] && [ -z "$(git status --porcelain -uall)" ] && ok "(wj-6) no regen command ran" || bad "(wj-6) regen ran: $(git status --porcelain -uall)"
+unchanged "(wj-6)"
+[ -n "$(changed w6)" ] && ! changed w6 | grep -q '^\.claude/' && [ ! -e .git/regen-ran ] && ok "(wj-6) no .claude/ change, no regen ran" || bad "(wj-6) $(changed w6)"
 
-newrepo
-run
-want "(wj-7) usage" 2 'join: unmeasurable usage'
-run notacommit c/u1.md:main
-has "(wj-7) bad baseline" '^join: unmeasurable '; [ "$rc" = 2 ] || bad "(wj-7) bad baseline rc=$rc"
-run "$base" c/nope.md:main
-has "(wj-7) contract absent" '^join: unmeasurable '; [ "$rc" = 2 ] || bad "(wj-7) contract rc=$rc"
-echo dirt > untracked.txt
-run "$base" c/u1.md:main
-has "(wj-7) dirty tree" '^join: unmeasurable '; [ "$rc" = 2 ] || bad "(wj-7) dirty rc=$rc"
-rm untracked.txt
+newrepo; branch b1 a.txt=one; git branch wave/taken "$base"
+git checkout -q -b side "$base"; git commit -q --allow-empty -m side; side="$(git rev-parse HEAD)"; git checkout -q main
+for args in "" "w7" "a/b $base c/u1.md:b1" "taken $base c/u1.md:b1" "w7 notacommit c/u1.md:b1" "w7 $side c/u1.md:b1" \
+            "w7 $base c/u1.md:nobranch" "w7 $base c/u1.md" "w7 $base c/nope.md:b1"; do
+  # shellcheck disable=SC2086
+  j $args
+  [ "$rc" = 2 ] && grep -q '^join: unmeasurable ' <<<"$out" && ok "(wj-7) [$args] unmeasurable" || bad "(wj-7) [$args] rc=$rc out=$out"
+  refused "(wj-7) [$args]"
+done
+j
+want "(wj-7) usage line" 2 'join: unmeasurable usage'
+[ "$(git rev-parse wave/taken)" = "$base" ] && ok "(wj-7) existing wave ref kept" || bad "(wj-7) wave/taken moved"
 
-snap() { (cd "$1" 2>/dev/null && find . -type f -print0 | sort -z | xargs -0 sha256sum); }
+wsnap() { (cd "$1" && find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 sha256sum; cat .git); }
 for cfg in default showUntrackedFiles=no; do
   newrepo; branch b1 a.txt=one
   [ "$cfg" = default ] || git config status.showUntrackedFiles no
-  git worktree add -q "$T0/wt$n" b1; echo notes > "$T0/wt$n/notes.txt"; wt="$(cd "$T0/wt$n" && pwd -P)"; before="$(snap "$wt")"
-  run "$base" c/u1.md:b1
-  want "(wj-8) $cfg done" 0 'join: done units=u1'
+  git worktree add -q "$T0/wt$n" b1; echo notes > "$T0/wt$n/notes.txt"; wt="$(cd "$T0/wt$n" && pwd -P)"; before="$(wsnap "$wt")"
+  j w8 "$base" c/u1.md:b1
   want "(wj-8) $cfg worktree line" 0 "join: worktree u1 $wt b1"
-  [ -f "$wt/notes.txt" ] && [ "$(snap "$wt")" = "$before" ] && git rev-parse -q --verify refs/heads/b1 >/dev/null && ok "(wj-8) $cfg worktree untouched, branch kept" || bad "(wj-8) $cfg worktree/branch changed"
+  unchanged "(wj-8) $cfg"
+  [ "$(wsnap "$wt")" = "$before" ] && git rev-parse -q --verify refs/heads/b1 >/dev/null && ok "(wj-8) $cfg worktree bytes and branch kept" || bad "(wj-8) $cfg worktree/branch changed"
 done
 
-newrepo; git checkout -q -b b1 "$base"; git mv hooks/hooks.json .claude/hooks.json; git commit -qm b1; git checkout -q main
+newrepo; printf -- '- `hooks/hooks.json`\n' >> c/u1.md; recommit c1
+git checkout -q -b b1 "$base"; git mv hooks/hooks.json .claude/hooks.json; git commit -qm b1
 git checkout -q -b b2 "$base"; git mv other.txt .claude/o.txt; git commit -qm b2; git checkout -q main
-printf -- '- `hooks/hooks.json`\n' >> c/u1.md; git commit -qam c1; base2="$(git rev-parse HEAD)"
-git rebase -q --onto "$base2" "$base" b1 && git rebase -q --onto "$base2" "$base" b2 && git checkout -q main
-run "$base2" c/u1.md:b1 c/u2.md:b2
+j w9 "$base" c/u1.md:b1 c/u2.md:b2
 want "(wj-9) renamed protected" 1 'join: protected u1 hooks/hooks.json'
-has "(wj-9) renamed unlisted" '^join: scope u2 other.txt$'
-[ "$(git rev-parse HEAD)" = "$base2" ] && ok "(wj-9) nothing merged" || bad "(wj-9) merged"
+want "(wj-9) renamed unlisted" 1 'join: scope u2 other.txt'
+refused "(wj-9)"
 
-memstate() { git status --porcelain -uall; find .claude/agent-memory -type f 2>/dev/null | sort | xargs -r md5sum; }
-for m in edit untracked deleted ita; do
-  newrepo; mkdir -p .claude/agent-memory; echo m0 > .claude/agent-memory/m.md; git add -A && git commit -qm mem && base="$(git rev-parse HEAD)"
-  branch b1 a.txt=one
-  case "$m" in
-    edit) echo m1 > .claude/agent-memory/m.md ;;
-    untracked) echo u > .claude/agent-memory/u.md ;;
-    deleted) rm -rf .claude/agent-memory ;;
-    ita) echo x > .claude/agent-memory/ita.md; git add -N .claude/agent-memory/ita.md ;;
-  esac
-  before="$(memstate)"
-  run "$base" c/u1.md:b1
-  want "(wj-10) $m memory stops" 2 'join: unmeasurable dirty tree'
-  [ "$(memstate)" = "$before" ] && [ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-10) $m: nothing changed" || bad "(wj-10) $m: $(memstate)"
-done
+newrepo; mkdir -p .claude/agent-memory/d; for f in .claude/agent-memory/m .claude/agent-memory/s .claude/agent-memory/d/x cfg.local; do echo m0 > "$f"; done; recommit mem
+branch b1 shared.txt=s1; branch b2 shared.txt=s2
+echo m1 > .claude/agent-memory/m                                   # memory edit
+echo s1 > .claude/agent-memory/s; git add .claude/agent-memory/s; echo s2 > .claude/agent-memory/s  # staged plus unstaged
+echo u > .claude/agent-memory/u                                    # untracked
+rm -rf .claude/agent-memory/d                                      # deleted dir
+echo i > .claude/agent-memory/ita; git add -N .claude/agent-memory/ita  # intent-to-add
+echo dirty > shared.txt                                            # dirty tracked file
+git update-index --assume-unchanged cfg.local; echo LOCAL > cfg.local  # assume-unchanged edit
+printf '#!/bin/sh\ntouch "%s/fsmonitor-ran"\n' "$T0" > "$T0/fsm"; chmod +x "$T0/fsm"
+git config core.fsmonitor "$T0/fsm"; git config core.splitIndex true; gitdir="$(ls -A .git)"  # hidden config
+j w10 "$base" c/u1.md:b1 c/u2.md:b2
+want "(wj-10) conflicting pair" 1 'join: conflict u2 shared.txt'
+refused "(wj-10) pair"
+j w10 "$base" c/u1.md:b1
+want "(wj-10) single unit" 0 'join: done units=u1'
+unchanged "(wj-10) single"
+[ "$(ls -A .git)" = "$gitdir" ] && [ ! -e "$T0/fsmonitor-ran" ] && ok "(wj-10) no sharedindex file, no fsmonitor run" || bad "(wj-10) .git: $(ls -A .git)"
 
-newrepo; branch b1 a.txt=one
-printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit
-run "$base" c/u1.md:b1
-want "(wj-11) commit failed" 2 'join: unmeasurable commit failed u1'
-grep -q 'join: done' <<<"$out" && bad "(wj-11) done printed" || ok "(wj-11) no done"
+newrepo; branch b1 a.txt=one; git config user.useConfigOnly true
+run env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL HOME="$T" XDG_CONFIG_HOME="$T" EMAIL= bash "$WJ" w11 "$base" c/u1.md:b1
+[ "$rc" = 2 ] && grep -q '^join: unmeasurable ' <<<"$out" && ok "(wj-11) no identity" || bad "(wj-11) identity rc=$rc out=$out"
+refused "(wj-11) no identity"
+git branch wave "$base"
+j w11 "$base" c/u1.md:b1
+[ "$rc" = 2 ] && grep -q '^join: unmeasurable ' <<<"$out" && ok "(wj-11) wave branch blocks" || bad "(wj-11) wave rc=$rc out=$out"
+refused "(wj-11) wave branch"
 
 newrepo; git config diff.noprefix true; mkdir -p x/hooks; echo base > x/hooks/hooks.json
-printf -- '- `x/hooks/hooks.json`\n' >> c/u1.md; git add -A && git commit -qm x && base="$(git rev-parse HEAD)"
+printf -- '- `x/hooks/hooks.json`\n' >> c/u1.md; recommit x
 branch b1 x/hooks/hooks.json=edited
-run "$base" c/u1.md:b1
-[ "$(cat hooks/hooks.json)" = base ] && [ "$(cat x/hooks/hooks.json)" = edited ] && ok "(wj-12) diff.noprefix: hooks/hooks.json unchanged" || bad "(wj-12) rc=$rc out=$out hooks=$(cat hooks/hooks.json)"
+j w12 "$base" c/u1.md:b1
+unchanged "(wj-12)"
+[ "$rc" = 0 ] && [ "$(changed w12)" = x/hooks/hooks.json ] && [ "$(blob w12 x/hooks/hooks.json)" = edited ] && ok "(wj-12) diff.noprefix: only x/hooks/hooks.json" || bad "(wj-12) rc=$rc $(changed w12)"
 
 newrepo; branch b1 a.txt=one; git config status.showUntrackedFiles no; echo k > .env
-run "$base" c/u1.md:b1
-want "(wj-13) untracked hidden by config" 2 'join: unmeasurable dirty tree'
-[ "$(git rev-parse HEAD)" = "$base" ] && ok "(wj-13) nothing committed" || bad "(wj-13) committed: $(git log --stat "$base..HEAD")"
+j w13 "$base" c/u1.md:b1
+unchanged "(wj-13) untracked"
+[ "$rc" = 0 ] && ! git cat-file -e wave/w13:.env 2>/dev/null && ok "(wj-13) untracked .env not in ref" || bad "(wj-13) untracked rc=$rc"
+newrepo; echo .env > .gitignore; printf -- '- `.gitignore`\n- `.env`\n' >> c/u1.md; recommit ign
+branch b1 .gitignore=; git checkout -q -b b2 "$base"; echo T > .env; git add -f .env; git commit -qm b2; git checkout -q main
+echo k > .env
+j w13a "$base" c/u1.md:b1
+unchanged "(wj-13) un-ignored"
+[ "$rc" = 0 ] && ! git cat-file -e wave/w13a:.env 2>/dev/null && ok "(wj-13) emptied .gitignore: .env not in ref" || bad "(wj-13) un-ignored rc=$rc"
+j w13b "$base" c/u1.md:b2
+unchanged "(wj-13) tracked"
+git merge -q --ff-only --no-overwrite-ignore --no-autostash wave/w13b 2>/dev/null && bad "(wj-13) ff overwrote ignored .env" || { [ "$(cat .env)" = k ] && ok "(wj-13) ff refuses, .env bytes kept" || bad "(wj-13) .env changed"; }
 
 newrepo; branch b1 a.txt=one
 git checkout -q -b tmp "$base"; echo out > other.txt; git commit -qam tag; git tag b1; git checkout -q main; git branch -qD tmp
-run "$base" c/u1.md:b1
-want "(wj-14) tag shadow" 0 'join: done units=u1'
-[ "$(cat a.txt other.txt | paste -sd,)" = one,base ] && ok "(wj-14) branch merged, not tag" || bad "(wj-14) content"
+j w14 "$base" c/u1.md:b1
+unchanged "(wj-14)"
+[ "$rc" = 0 ] && [ "$(blob w14 a.txt),$(blob w14 other.txt)" = one,base ] && ok "(wj-14) branch merged, not tag" || bad "(wj-14) rc=$rc"
+
+newrepo; mkdir -p "$T0/elsewhere"; branch b1 a.txt=one .claude/settings.json=evil
+printf '#!/bin/sh\nexit 1\n' > .git/hooks/reference-transaction; chmod +x .git/hooks/reference-transaction
+run env GIT_LITERAL_PATHSPECS=1 GIT_INDEX_FILE="$T0/named-index" GIT_WORK_TREE="$T0/elsewhere" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=.git/hooks bash "$WJ" w15 "$base" c/u1.md:b1
+want "(wj-15) done" 0 'join: done units=u1'
+unchanged "(wj-15)"
+[ "$(changed w15)" = a.txt ] && [ ! -e "$T0/named-index" ] && [ -z "$(ls -A "$T0/elsewhere")" ] && ok "(wj-15) no .claude/ path, named index absent" || bad "(wj-15) $(changed w15)"
 
 [ "$failures" -gt 0 ] && { echo "wave-join: $failures failure(s)"; exit 1; }
 exit 0
