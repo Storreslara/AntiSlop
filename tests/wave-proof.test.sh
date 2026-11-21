@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-proof.sh (sp-proof): (wp-1) to (wp-15), each in a throwaway repo.
+# wave-proof.sh (sp-proof): (wp-1) to (wp-17), each in a throwaway repo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WP="$ROOT/bin/wave-proof.sh"
@@ -113,6 +113,21 @@ mk p1 - $(five p1) shared/x.js; mk p2 - $(five p2) shared/x.js
 printf 'shared/x.js\n' > tests/h14.test.sh; git add tests >/dev/null 2>&1
 run c/p1.md c/p2.md
 wantno "(wp-14) both-written file is write-overlap only" 'test-read'
+mk w1 - $(five w1) tests/h14w.test.sh; mk w2 - $(five w2) tests/h14w.test.sh
+printf 'x\n' > tests/h14w.test.sh; git add tests >/dev/null 2>&1
+run c/w1.md c/w2.md
+want "(wp-14) both-written test is write-overlap" 1 'proof: fail write-overlap w1:w2 tests/h14w.test.sh'
+wantno "(wp-14) both-written test is not a test-read" 'test-read'
+
+mk a16 - $(five a16) bin/alpha.sh; mk b16 - $(five b16) CONTEXT.md
+printf 'bash "${BIN}/alpha.sh"; grep x "${ROOT}/CONTEXT.md"\n' > tests/h16.test.sh; git add tests >/dev/null 2>&1
+run c/a16.md c/b16.md
+want "(wp-16) token that is exactly /p names p" 1 'proof: fail test-read a16:b16 tests/h16.test.sh'
+
+mk a17 - $(five a17) shared/; mk b17 - $(five b17) lib/bee.js
+printf 'node ../shared/util.js lib/bee.js\n' > tests/h17.test.sh; git add tests >/dev/null 2>&1
+run c/a17.md c/b17.md
+want "(wp-17) directory named inside a longer token" 1 'proof: fail test-read a17:b17 tests/h17.test.sh'
 
 N="$(mktemp -d)"; cp -r c "$N/c"
 out="$(cd "$N" && bash "$WP" c/u1.md c/u2.md 2>&1)"; rc=$?; rm -rf "$N"

@@ -42,14 +42,14 @@ awk -F'\t' "$ov"'
 ' "$W/all" > "$W/own"
 # tests naming one of those paths by a whole component: unit, test
 awk -F'\t' -v own="$W/own" '
-  function ends(x, y) { return length(x) > length(y) && substr(x, length(x) - length(y) + 1) == y }
+  function ends(x, y) { return length(x) >= length(y) && substr(x, length(x) - length(y) + 1) == y }
   BEGIN { while ((getline l < own) > 0) { split(l, f, "\t"); n++; u[n] = f[1]; p[n] = f[2]; d[n] = f[3]; b[n] = f[2]; sub(/.*\//, "", b[n]) } }
   { t = $0
     while ((getline line < t) > 0)
       while (match(line, /[A-Za-z0-9._\/-]+/)) {
         k = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH); sub(/^\.\//, "", k)
         for (m = 1; m <= n; m++)
-          if (k == p[m] || ends(k, "/" p[m]) || index(k, p[m] "/") == 1 || (d[m] != 1 && (k == b[m] || ends(k, "/" b[m])))) hit[u[m] "\t" t] = 1
+          if (k == p[m] || ends(k, "/" p[m]) || index(k, p[m] "/") == 1 || index(k, "/" p[m] "/") > 0 || (d[m] != 1 && (k == b[m] || ends(k, "/" b[m])))) hit[u[m] "\t" t] = 1
       }
     close(t) }
   END { for (h in hit) print h }
