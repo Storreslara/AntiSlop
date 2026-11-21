@@ -224,5 +224,6 @@ Contracts (linked as written; measured lane from `unit-size.sh --contract` under
 - [sp-specwaves](swarm-parallel/contracts/sp-specwaves.md): full (files=2, sensitive: `agents/`; plan expected medium); after sp-proof. Amended 2026-11-20: `escalation-retired` run in its three modes (3070 bytes).
 - [sp-join](swarm-parallel/contracts/sp-join.md), [sp-wave](swarm-parallel/contracts/sp-wave.md), [sp-docs](swarm-parallel/contracts/sp-docs.md): 2026-11-20 (Convergence follow-ups); full (files=5), full (files=3), medium (files=5); all sensitive but sp-docs.
 - sp-join fix contracts: [sp-join-fix9](swarm-parallel/contracts/sp-join-fix9.md) (2026-11-20, plumbing-only redesign after FAIL 9) supersedes fix1-fix8.
+- [sp-proofbreadth](swarm-parallel/contracts/sp-proofbreadth.md) (2026-11-21, owner): narrows sp-proof's test-read (sp-proof PASS notes); small (files=3).
 - Every contract is dispatched only after crsi-followups lands (Build precondition); crsi-followups landed 2026-11-20.
 Order: S0, sp-probe, sp-record, sp-flags, sp-route, sp-stamp, sp-proof, sp-specwaves, sp-join, sp-wave, sp-docs (A5).
