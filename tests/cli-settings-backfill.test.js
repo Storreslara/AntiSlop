@@ -123,6 +123,34 @@ check('runUpdate never clobbers a project-chosen bashOutputMaxChars', () => {
   }
 });
 
+function statusLineCheck(name, fixture, assertion) {
+  check(name, () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-settings-backfill-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-settings-backfill-home-'));
+    try {
+      buildBaselineProject(tmp);
+      writeSettings(tmp, fixture);
+      const result = runUpdateCmd(tmp, home);
+      assert.strictEqual(result.status, 0, `expected exit 0, got ${result.status}: ${result.stdout}${result.stderr}`);
+      assertion(readSettings(tmp).statusLine);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+}
+
+statusLineCheck('runUpdate backfills statusLine into a settings.json that lacks it', {}, (sl) => {
+  assert.strictEqual(sl.type, 'command');
+  assert.ok(sl.command.includes('.claude/bin/statusline.sh'), sl.command);
+});
+
+statusLineCheck(
+  'runUpdate never clobbers a project-chosen statusLine',
+  { statusLine: { type: 'command', command: 'mine' } },
+  (sl) => assert.strictEqual(sl.command, 'mine')
+);
+
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);
   process.exit(1);

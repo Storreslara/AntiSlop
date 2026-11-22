@@ -981,6 +981,15 @@ else
 fi
 
 echo
+echo "== bin/cli.js --update settings backfill (Node) =="
+if node tests/cli-settings-backfill.test.js; then
+  echo "OK   tests/cli-settings-backfill.test.js"
+else
+  echo "FAIL tests/cli-settings-backfill.test.js"
+  fail=1
+fi
+
+echo
 echo "== bin/cli.js --update hook-script propagation (Node) =="
 if node tests/cli-hook-propagation.test.js; then
   echo "OK   tests/cli-hook-propagation.test.js"

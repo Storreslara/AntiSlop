@@ -1508,6 +1508,18 @@ async function runUpdate(args) {
     }
   }
 
+  // statusLine backfill (ms-install): added only when the project has none;
+  // an existing one is never touched.
+  if (settings && !('statusLine' in settings)) {
+    const { statusLine } = JSON.parse(
+      fs.readFileSync(path.join(PKG_ROOT, 'templates', 'settings-fragment.json'), 'utf8')
+    );
+    deepMerge(settings, { statusLine });
+    if (!dryRun) fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+    if (dryRun) wouldMutate = true;
+    console.log(`  .claude/settings.json: ${dryRun ? 'would add' : 'added'} statusLine (.claude/bin/statusline.sh).`);
+  }
+
   // Forces the render/diff loop to run even when nothing else above tripped
   // it — the version-match fast-path otherwise means a plain --update can
   // never detect per-file drift (hand-edits, corruption) once pluginVersion
