@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Status line: model, 10-cell context bar, percent; always exit 0.
+# Status line: line 1 model, context bar, percent; line 2 spec bar; always exit 0.
 in=$(cat)
 cfg='{}'
 dir=$(jq -r '.workspace.project_dir // empty' <<<"$in" 2>/dev/null)
@@ -20,4 +20,34 @@ out=$(jq -r --argjson cfg "$cfg" '
        | "\($name) \u001b[\($c)m\("█" * $n)\("░" * (10 - $n)) \($p | round)%\u001b[0m")
     end' <<<"$in" 2>/dev/null)
 printf '%s\n' "${out:-ctx n/a}"
+spec_line() {
+  local sid ptr psid plan id ids m n head cache bar
+  sid=$(jq -r '.session_id // empty' <<<"$in" 2>/dev/null)
+  [ -n "$dir" ] && [ -n "$sid" ] && ptr=$(cat "$dir/.claude/active-spec" 2>/dev/null) || return 0
+  psid=${ptr#session=}; psid=${psid%% *}
+  plan=${ptr#* plan=}; plan=${plan%% *}
+  [ "$psid" = "$sid" ] && [ -d "$dir/$plan/contracts" ] || return 0
+  ids=$(cd "$dir/$plan/contracts" && ls *.md 2>/dev/null | grep -v -- '-fix[0-9]' | sed 's/\.md$//')
+  m=$(grep -c . <<<"$ids"); [ "$m" -gt 0 ] || return 0
+  head=$(git -C "$dir" rev-parse HEAD 2>/dev/null) || return 0
+  cache="$dir/.claude/.spec-bar-cache"
+  if [ "$(cut -d' ' -f1,2 "$cache" 2>/dev/null)" = "$head $plan" ]; then
+    n=$(cut -d' ' -f3 "$cache")
+  else
+    n=$(git -C "$dir" log --name-only --format=$'\x01%B\x02' 2>/dev/null | awk -v ids="$ids" '
+      BEGIN { RS = "\001"; split(ids, a, "\n"); for (i in a) want[a[i]] = 1 }
+      { t = $0; sub(/\002.*/, "", t); f = $0; sub(/^[^\002]*\002/, "", f)
+        k = split(f, fl, "\n"); out = 0
+        for (i = 1; i <= k; i++) if (fl[i] != "" && fl[i] !~ /^docs\/plans\//) out = 1
+        if (!out) next
+        c = split(t, tk, /[^A-Za-z0-9_-]+/)
+        for (i = 1; i <= c; i++) if (tk[i] in want) seen[tk[i]] = 1 }
+      END { c = 0; for (i in seen) c++; print c }')
+    [ -n "$n" ] && echo "$head $plan $n" > "$cache"
+  fi
+  n=${n:-0}
+  bar=$(printf '%*s' $((n * 10 / m)) '' | sed 's/ /█/g')$(printf '%*s' $((10 - n * 10 / m)) '' | sed 's/ /░/g')
+  printf 'spec %s \033[34m%s %s/%s\033[0m\n' "${plan##*/}" "$bar" "$n" "$m"
+}
+spec_line 2>/dev/null
 exit 0

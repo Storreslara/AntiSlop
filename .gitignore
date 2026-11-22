@@ -39,3 +39,5 @@ microworlds/
 .claude/.config-drift-override.*
 .claude/bookkeeping/
 .claude/improvement-ledger/
+.claude/active-spec
+.claude/.spec-bar-cache

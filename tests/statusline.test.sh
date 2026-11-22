@@ -28,4 +28,15 @@ check "null usage uncoloured" "$(printf '%s\n' "$n" | has $'\e[')" 0
 check "null usage exit 0" "$(printf '%s\n' "$n" | tail -1)" rc=0
 check "one line" "$(f claude-fable-5-2 "$d" 1000000 10 | wc -l)" 1
 check "bad stdin exit 0" "$(echo 'not json' | bash bin/statusline.sh >/dev/null 2>&1; echo $?)" 0
+
+. docs/plans/mod-suite/specbar-fixture.sh
+check "hook rc and pointer" "$(h s 'Unit: u2-fix1\nbody'; echo "rc=$?"; cat $d/.claude/active-spec)" "rc=0
+session=s plan=docs/plans/p unit=u2"
+rm -f $d/.claude/active-spec
+check "hook no unit writes nothing" "$(h s 'no unit'; ls $d/.claude/active-spec 2>/dev/null | wc -l)" 0
+h s 'Unit: u1'
+check "spec bar blue 2/3" "$(s s | sed -n 2p | grep -F $'\e[34m' | grep -c ' 2/3')" 1
+check "spec bar cached" "$(s s | sed -n 2p | grep -c ' 2/3'; grep -c . $d/.claude/.spec-bar-cache)" "1
+1"
+check "other session no bar" "$(s other | wc -l)" 1
 exit $fail
