@@ -20,18 +20,18 @@ Plan `2026-11-22-mod-suite` G2, Decisions 4, 5, 8, 10. New `hooks/scripts/active
 - `agents/`, `templates/`, `adapters/`, `hooks/scripts/lib/`, `.claude-plugin/`, `docs/plans/mod-suite/`
 
 ## Acceptance criteria
-Prefix every run with `. docs/plans/mod-suite/specbar-fixture.sh;` (committed by spec-master; defines `$d`, `h`, `s`; expected 2/3).
-1. run: `h s 'Unit: u2-fix1\nbody'; echo "rc=$?"; cat $d/.claude/active-spec`
+Each `run:` sources `docs/plans/mod-suite/specbar-fixture.sh` (defines `$d`, `h`, `s`; expected N/M 2/3).
+1. run: `. docs/plans/mod-suite/specbar-fixture.sh; h s 'Unit: u2-fix1\nbody'; echo "rc=$?"; cat $d/.claude/active-spec`
    exit: 0
    stdout: `rc=0` then `session=s plan=docs/plans/p unit=u2`
-2. run: `h s 'no unit'; echo "rc=$?"; ls $d/.claude/active-spec 2>/dev/null | wc -l`
+2. run: `. docs/plans/mod-suite/specbar-fixture.sh; h s 'no unit'; echo "rc=$?"; ls $d/.claude/active-spec 2>/dev/null | wc -l`
    exit: 0
    stdout: `rc=0` then `0`
-3. run: `h s 'Unit: u1'; s s | sed -n 2p | grep -F $'\e[34m' | grep -c ' 2/3'`
+3. run: `. docs/plans/mod-suite/specbar-fixture.sh; h s 'Unit: u1'; s s | sed -n 2p | grep -F $'\e[34m' | grep -c ' 2/3'`
    exit: 0
    stdout: `1`
    mutation: docs/plans-only commits counted, or substring match (u20 names u2) → `3/3`; body ignored → `1/3`; each prints `0`.
-4. run: `h s 'Unit: u1'; s other | wc -l`
+4. run: `. docs/plans/mod-suite/specbar-fixture.sh; h s 'Unit: u1'; s other | wc -l`
    exit: 0
    stdout: `1`
 5. run: `jq -r '.hooks.PreToolUse[]|select(.matcher=="Agent")|.hooks[].command' hooks/hooks.json | grep -c 'active-spec.sh$'; cmp hooks/scripts/active-spec.sh .claude/hooks/scripts/active-spec.sh && cmp bin/statusline.sh .claude/bin/statusline.sh && grep -cxE '\.claude/(active-spec|\.spec-bar-cache)' .gitignore`

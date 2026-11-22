@@ -20,18 +20,18 @@ On proceed: `hooks/scripts/session-start.sh` gains a job: when `.source == "clea
 - `hooks/hooks.json`, `agents/`, `templates/`, `adapters/`, `commands/`, `.claude-plugin/`, `docs/plans/mod-suite/`
 
 ## Acceptance criteria
-Prefix: `d=$(mktemp -d); mkdir -p $d/.claude/handoff; echo '{}' >$d/.claude/persona-config.json; printf '## Work completed\nHX-7\n' >$d/.claude/handoff/next.md; r(){ printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s","cwd":"%s"}' $1 $d | CLAUDE_PROJECT_DIR=$d bash hooks/scripts/session-start.sh >$d/o; echo rc=$?; }`
+Criteria 2-4 source `docs/plans/mod-suite/handoff-fixture.sh` (defines `$d`, `r`).
 1. run: `grep -cx 'verdict: proceed' docs/plans/mod-suite/spike-result.md`
    exit: 0
    stdout: `1`
-2. run: `r startup; grep -c HX-7 $d/o; ls $d/.claude/handoff/next.md | wc -l`
+2. run: `. docs/plans/mod-suite/handoff-fixture.sh; r startup; grep -c HX-7 $d/o; ls $d/.claude/handoff/next.md | wc -l`
    exit: 0
    stdout: `rc=0` then `0` then `1`
-3. run: `r clear; jq -r .hookSpecificOutput.additionalContext $d/o | grep -c HX-7; ls $d/.claude/handoff/next.md 2>/dev/null | wc -l; ls $d/.claude/handoff/consumed/*.md | wc -l`
+3. run: `. docs/plans/mod-suite/handoff-fixture.sh; r clear; jq -r .hookSpecificOutput.additionalContext $d/o | grep -c HX-7; ls $d/.claude/handoff/next.md 2>/dev/null | wc -l; ls $d/.claude/handoff/consumed/*.md | wc -l`
    exit: 0
    stdout: `rc=0` then `1` then `0` then `1`
    mutation: file not moved → third line `1`.
-4. run: `r clear; r clear; grep -c HX-7 $d/o`
+4. run: `. docs/plans/mod-suite/handoff-fixture.sh; r clear; r clear; grep -c HX-7 $d/o || true`
    exit: 0
    stdout: `rc=0` then `rc=0` then `0`
 5. run: `cmp hooks/scripts/session-start.sh .claude/hooks/scripts/session-start.sh && grep -cx '.claude/handoff/' .gitignore`
