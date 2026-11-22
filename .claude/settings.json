@@ -45,5 +45,9 @@
       }
     ]
   },
-  "bashOutputMaxChars": 12000
+  "bashOutputMaxChars": 12000,
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/bin/statusline.sh"
+  }
 }
