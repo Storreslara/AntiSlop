@@ -122,7 +122,7 @@
     ".claude/bin/refutation-brief.sh": "2e44ca8f44711d4b596ef25f9fa45adebadd39f2080f93699effe2ce7384a3f6",
     ".claude/hooks/scripts/lib/normalize-path.sh": "0299b58442e15d2c3b320986007f1a8bc4750362531f0b9019435a540f4487b1",
     ".claude/bin/outcome-classes.js": "c72eb6989e3d1c6632740a1accd05dc998874523f3162a11d5557b6f2a0ba820",
-    ".claude/bin/improvement-ledger.js": "9d2e80b86dc805507376be36bf1f0f6be57420c35e227f71d8d6e2fce39b91ef",
+    ".claude/bin/improvement-ledger.js": "148e4430c4279db4280828ac2fc4a4b10155425200ed04386c6d7ec1a365ecb8",
     ".claude/bin/wave-proof.sh": "3e854422052e596dabc40d9411138a3a773e6e739f3cd1701836ee9b627548b6",
     ".claude/bin/wave-join.sh": "22789acffff93a5256f1bf0db8601137fbafe748da55a7dc7e5d9b274b49dcac",
     ".claude/bin/statusline.sh": "695d4683d5b8fcb60ef4571cc1975738ec6b70cd96fe26f8e82e787e081051f4"

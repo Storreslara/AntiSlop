@@ -189,6 +189,7 @@ function collect(...args) {
 
 const RA = 'review-audit.log';
 const GATES = [
+  { gate: 'active-spec.sh', rationale: 'Advisory recorder, not a gate: the status-line spec bar needs the plan this session is dispatching.', should_catch: 'Nothing: it never blocks; it only writes .claude/active-spec for an Agent dispatch whose first line is Unit: <id>.', log_source: null },
   { gate: 'dispatch-hygiene.sh', rationale: 'Dispatch prompts must not inline on-disk artifacts, re-dispatch PASSed units or skip the baseline.', should_catch: 'An Agent spawn whose prompt inlines a file, repeats a PASSed unit or omits the baseline.', log_source: null },
   { gate: 'graph-update.sh', rationale: 'Keep the code graph current after edits.', should_catch: 'An Edit or Write that leaves the graph stale.', log_source: null },
   { gate: 'harness-integrity-gate.sh', rationale: 'The harness control surface must not be edited by a gated persona.', should_catch: 'A Write or Edit into the harness control surface.', log_source: RA },
