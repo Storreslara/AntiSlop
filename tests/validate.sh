@@ -1651,6 +1651,15 @@ else
 fi
 
 echo
+echo "== tests/statusline.test.sh: the status line colours the context bar by model threshold =="
+if bash tests/statusline.test.sh; then
+  echo "OK   tests/statusline.test.sh"
+else
+  echo "FAIL tests/statusline.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/wave-join.test.sh: the join step merges checked branches and nothing else =="
 if bash tests/wave-join.test.sh; then
   echo "OK   tests/wave-join.test.sh"

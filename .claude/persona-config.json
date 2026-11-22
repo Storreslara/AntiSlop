@@ -123,7 +123,8 @@
     ".claude/bin/outcome-classes.js": "c72eb6989e3d1c6632740a1accd05dc998874523f3162a11d5557b6f2a0ba820",
     ".claude/bin/improvement-ledger.js": "9d2e80b86dc805507376be36bf1f0f6be57420c35e227f71d8d6e2fce39b91ef",
     ".claude/bin/wave-proof.sh": "3e854422052e596dabc40d9411138a3a773e6e739f3cd1701836ee9b627548b6",
-    ".claude/bin/wave-join.sh": "22789acffff93a5256f1bf0db8601137fbafe748da55a7dc7e5d9b274b49dcac"
+    ".claude/bin/wave-join.sh": "22789acffff93a5256f1bf0db8601137fbafe748da55a7dc7e5d9b274b49dcac",
+    ".claude/bin/statusline.sh": "05b9e0db5e1312eecfd452cca65b24c07aa6092017472ede4faf45263900c80f"
   },
   "humanReviewMode": "off",
   "defaultImplementerModel": "haiku",
