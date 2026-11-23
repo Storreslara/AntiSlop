@@ -35,8 +35,8 @@ session=s plan=docs/plans/p unit=u2"
 rm -f $d/.claude/active-spec
 check "hook no unit writes nothing" "$(h s 'no unit'; ls $d/.claude/active-spec 2>/dev/null | wc -l)" 0
 h s 'Unit: u1'
-check "spec bar blue 2/3" "$(s s | sed -n 2p | grep -F $'\e[34m' | grep -c ' 2/3')" 1
-check "spec bar cached" "$(s s | sed -n 2p | grep -c ' 2/3'; grep -c . $d/.claude/.spec-bar-cache)" "1
+check "spec bar blue 2/3" "$(s s | sed -n 1p | grep -F $'\e[34m' | grep -c ' 2/3')" 1
+check "spec bar cached" "$(s s | sed -n 1p | grep -c ' 2/3'; grep -c . $d/.claude/.spec-bar-cache)" "1
 1"
 check "other session no bar" "$(s other | wc -l)" 1
 exit $fail

@@ -125,7 +125,7 @@
     ".claude/bin/improvement-ledger.js": "148e4430c4279db4280828ac2fc4a4b10155425200ed04386c6d7ec1a365ecb8",
     ".claude/bin/wave-proof.sh": "3e854422052e596dabc40d9411138a3a773e6e739f3cd1701836ee9b627548b6",
     ".claude/bin/wave-join.sh": "22789acffff93a5256f1bf0db8601137fbafe748da55a7dc7e5d9b274b49dcac",
-    ".claude/bin/statusline.sh": "695d4683d5b8fcb60ef4571cc1975738ec6b70cd96fe26f8e82e787e081051f4"
+    ".claude/bin/statusline.sh": "24c6a69c50cf4b80ed1f870dc1df3270731cb902d2376ed94f4f0aa45924270c"
   },
   "humanReviewMode": "off",
   "defaultImplementerModel": "haiku",

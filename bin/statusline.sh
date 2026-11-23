@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Status line: line 1 model, context bar, percent; line 2 spec bar; always exit 0.
+# One status line: model, context bar, percent, spec bar, handoff hint; always exit 0.
 in=$(cat)
 cfg='{}'
 dir=$(jq -r '.workspace.project_dir // empty' <<<"$in" 2>/dev/null)
@@ -9,19 +9,22 @@ out=$(jq -r --argjson cfg "$cfg" '
     | (["haiku","sonnet","opus","fable"] | map(select(. as $k | $i | contains($k))) | .[0]) // "default";
   ({haiku:100000,sonnet:200000,opus:250000,fable:300000,default:200000} + ($cfg.yellowAtTokens // {})) as $y
   | ($cfg.redAtPercent // 80) as $red
-  | (.model.display_name // .model.id // "?") as $name
+  | (.model.display_name // .model.id // "?" | split(" (")[0]) as $name
+  | ($cfg | if has("handoffKey") then .handoffKey else "ctrl+x h" end) as $k
   | .context_window.used_percentage as $p
   | (.context_window.context_window_size // 0) as $w
-  | if ($p | type) != "number" then "\($name) ctx n/a" else
+  | if ($p | type) != "number" then "\($name) ctx n/a\n" else
       (($y[key] // $y.default) as $t
        | (if $w > 0 then ([$t * 100 / $w, $red] | min) else $red end) as $yp
        | (if $p >= $red then 31 elif $p >= $yp then 33 else 32 end) as $c
        | ([($p / 10 | round), 10, 0] | sort | .[1]) as $n
-       | "\($name) \u001b[\($c)m\("█" * $n)\("░" * (10 - $n)) \($p | round)%\u001b[0m")
+       | "\($name) \u001b[\($c)m\("█" * $n)\("░" * (10 - $n)) \($p | round)%\u001b[0m\n"
+         + (if $c != 32 and ($k | type) == "string" and $k != "" then " | \($k) handoff" else "" end))
     end' <<<"$in" 2>/dev/null)
-printf '%s\n' "${out:-ctx n/a}"
+base=${out%%$'\n'*}
+hint=""; [ "$out" != "$base" ] && hint=${out#*$'\n'}
 spec_line() {
-  local sid ptr psid plan id ids m n head cache bar
+  local sid ptr psid plan id ids m n head cache bar slug
   sid=$(jq -r '.session_id // empty' <<<"$in" 2>/dev/null)
   [ -n "$dir" ] && [ -n "$sid" ] && ptr=$(cat "$dir/.claude/active-spec" 2>/dev/null) || return 0
   psid=${ptr#session=}; psid=${psid%% *}
@@ -46,8 +49,10 @@ spec_line() {
     [ -n "$n" ] && echo "$head $plan $n" > "$cache"
   fi
   n=${n:-0}
-  bar=$(printf '%*s' $((n * 10 / m)) '' | sed 's/ /█/g')$(printf '%*s' $((10 - n * 10 / m)) '' | sed 's/ /░/g')
-  printf 'spec %s \033[34m%s %s/%s\033[0m\n' "${plan##*/}" "$bar" "$n" "$m"
+  bar=$(printf '%*s' $((n * 5 / m)) '' | sed 's/ /█/g')$(printf '%*s' $((5 - n * 5 / m)) '' | sed 's/ /░/g')
+  slug=$(sed 's/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' <<<"${plan##*/}")
+  printf ' | %s \033[34m%s %s/%s\033[0m' "${slug:0:12}" "$bar" "$n" "$m"
 }
-spec_line 2>/dev/null
+spec=$(spec_line 2>/dev/null)
+printf '%s%s%s\n' "${base:-ctx n/a}" "$spec" "$hint"
 exit 0
