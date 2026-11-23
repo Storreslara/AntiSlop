@@ -6,7 +6,6 @@ const CWD = '/work/p'
 const ST = '/home/u/.claude/handoffs/-work-p'
 const SESSION = { surface: 'terminal', isInteractive: true, cwd: CWD } as any
 const band = (isWorking: boolean) => ({ component: 'AbovePrompt', surface: 'terminal', requestId: 'band', viewport: { columns: 180, rows: 48, isFullscreen: true }, props: { hasSurvey: false, isCollapsed: false, isWorking, maxRows: 20, bodyColumns: 100, scroll: { offset: 0, bodyRows: 19 }, view: {} } }) as any
-const HANDOFF = { command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
 const PRESS = (key: string) => ({ plugin: 'context-guard', key }) as any
 
 type W = { ops: string[]; files: Map<string, string>; toasts: string[]; fills: string[]; pend: ((v: unknown) => void)[] }
@@ -31,17 +30,17 @@ function buttons(n: any): any[] { if (!n || typeof n !== 'object') return []; co
 async function settle(done: () => boolean) { for (let i = 0; i < 2000 && !done(); i++) await Promise.resolve() }
 
 describe('accept', () => {
-  test('the band shows two buttons, hotkeys 1 and 2', async ($, on) => {
+  test('the band shows one button, hotkey 1', async ($, on) => {
     mock.clock(on); world(on); await $.session.start(SESSION)
     const b = buttons(await $.ui.render(band(false)))
-    expect(b.map(x => [x.props.key, x.props.hotkey, x.props.dimColor])).toEqual([['handoff', '1', false], ['fresh', '2', false]])
-    expect(b.map(x => x.props.label)).toEqual(['New session with handoff', 'Fresh session'])
-    expect(buttons(await $.ui.render(band(true))).map(x => x.props.dimColor)).toEqual([true, true])
+    expect(b.map(x => [x.props.key, x.props.hotkey, x.props.dimColor])).toEqual([['handoff', '1', false]])
+    expect(b.map(x => x.props.label)).toEqual(['New session with handoff'])
+    expect(buttons(await $.ui.render(band(true))).map(x => x.props.dimColor)).toEqual([true])
   })
   test('press 1 during a turn only toasts', async ($, on) => {
     mock.clock(on); const s = world(on); await $.session.start(SESSION)
     await $.ui.render(band(true)); await $.ui.press(PRESS('handoff')); await settle(() => s.toasts.length > 0)
-    expect(s.toasts).toEqual(['Wait for the turn to finish']); expect(s.ops).toEqual([])
+    expect(s.toasts).toEqual(['Wait for the turn to finish']); expect(s.ops.filter(o => o.startsWith('write ') || o === 'clear')).toEqual([])
   })
   test('press 1 writes and arms, then clears', async ($, on) => {
     mock.clock(on); const s = world(on); await $.session.start(SESSION)
@@ -72,12 +71,5 @@ describe('accept', () => {
     const p3 = $.ui.press(PRESS('handoff')); await settle(() => s.pend.length > 0)
     expect(s.pend.length).toBe(1)
     s.pend.shift()!({ value: { isAnswered: true, text: 'x' } }); await p3
-  })
-  test('press 2 disarms, then clears', async ($, on) => {
-    mock.clock(on); const s = world(on); await $.session.start(SESSION)
-    await $.command.run(HANDOFF); expect(s.files.get(`${ST}/armed`)?.trim()).toMatch(/Z-/)
-    await $.ui.render(band(false)); await $.ui.press(PRESS('fresh')); await settle(() => s.ops.includes('clear'))
-    expect(s.files.get(`${ST}/armed`)).toBe('')
-    expect(s.ops.indexOf('clear')).toBeGreaterThan(s.ops.lastIndexOf(`write ${ST}/armed`))
   })
 })

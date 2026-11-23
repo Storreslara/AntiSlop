@@ -9,11 +9,13 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 
 ## Goal
 
-- G1. An `AbovePrompt` band shows **New session with handoff** (hotkey `1`) and **Fresh session** (hotkey `2`).
+- G1. An `AbovePrompt` band shows one button, **New session with handoff** (hotkey `1`). (Fresh session dropped 2026-11-23.)
 - G2. Pressing 1 writes a handoff (summary fork, 90 s cap, git-facts-only when degraded), arms it, then clears.
 - G3. The next session after a clear receives the armed handoff once (`consume-handoff.sh`).
 - G4. One `/clear` never loads both the antislop `next.md` and a context-guard generation.
-- G5. `/handoff` writes one by hand; crossing the warn and auto thresholds toasts and auto-writes once.
+- G5. `/handoff` writes one by hand (`/handoff disarm` cancels). Threshold auto-write: DROPPED (D10).
+- G6. The handoff is the document in `docs/plans/context-guard/handoff-example.md`: code-collected facts plus a
+  validated model summary, under the injection budget (cg-handoff-doc, D9). This is the main effort.
 
 ## What the investigation found (2026-11-23)
 
@@ -76,11 +78,37 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
    writeHandoff($, 'button'))`, on failure toast the reason and stop without clearing, on success
    `$.command.run({ command: 'clear' })`, on a throw `$.prompt.fill({ text: '/clear' })` plus a toast "Press Enter to
    start the new session"; `busy = false` in `finally`. If S2 shows `command.run` never clears, the button is the
-   fallback path: one click (or `1`) plus one Enter. Button 2 calls `disarm()` then the same clear path.
-7. **Thresholds (OQ1 = A, owner 2026-11-23).** Own `userConfig`: `warnAtPercent` (default 70) and `autoAtPercent`
-   (default 80, the status line's red). Not persona-config: context-guard must work in a project without antislop.
+   fallback path: one click (or `1`) plus one Enter. **Serialization lives in the callers only** (cg-writer FAIL
+   2026-11-23T16:50:40Z): `writeHandoff` and `disarm` never call `serial`, because a nested `serial` never settles;
+   `register.tsx` wraps both the `/handoff` command and the button's write. One button only (D10).
+7. **Thresholds: DROPPED with cg-threshold (D10).** The `warnAtPercent`/`autoAtPercent` `userConfig` entries that
+   cg-scaffold shipped are unused; removing them is a follow-up, not a unit.
 8. **Every `run:` line is self-contained**, sources a committed fixture where one is needed, ends a final `grep -c`
    that may print `0` with `|| true`, and runs suites only after the unit's commit.
+9. **The handoff document (cg-handoff-doc).** Target and exact fork prompt: `docs/plans/context-guard/handoff-example.md`.
+   - Two parts, kept apart and labelled: **facts** collected by code (branch, HEAD, session-start HEAD and commits since,
+     `git status --short`, diff stat, recent commits, the active plan's units from contracts and `.pass`/`.fail`
+     markers, pending-review and WIP counts), written even when the fork fails; and the **summary**, the previous
+     model's account, under nine fixed headings. `readFirst` tells the next session that facts are reliable and the
+     summary is a lead to check before acting (OQ3).
+   - Order puts Goal and Next step first and facts last (Liu et al., arXiv 2307.03172: middle of a long context is
+     used worst). Headings: Goal, Done, In progress, Next step, Decisions, Open questions, Problems found, Tests and
+     checks, Files in play. They extend the typed handoff's four (`commands/handoff-clear.md`: Work completed → Done,
+     Open items → In progress + Open questions, Blockers and bugs → Problems found, Next step) with the decisions,
+     constraints and tried-and-rejected items that compaction guidance says to keep (Anthropic, "Effective context
+     engineering for AI agents"; Cognition, "Don't build multi-agents": record decisions, not only events).
+   - From the `handoff` skill: reference artifacts by path or sha instead of copying them, and redact secrets.
+   - Validation in code: summary over 6,000 chars or missing a heading → degraded with the reason; every cited sha
+     checked with `git cat-file -e`, unknown ones marked `[not found in git]`; secrets scrubbed (pattern list in the
+     example); minified JSON within 9,000 chars, trimmed in a fixed order, Goal and Next step never cut. The budget
+     comes from the binary: hook `additionalContext` over 10,000 chars is saved to a file and only previewed
+     (`gPe=1e4`). Short beats long for recall (Chroma, "Context rot", 2025); no source gives a number.
+   - The JSON is the record and is injected; the md is rendered from it. Faithfulness of summaries is thinly studied
+     (researcher, 2026-11-23): grounding specifics in code-collected facts and verify-before-act are engineering
+     choices, not measured results.
+10. **Scope cut (owner, 2026-11-23): "1 but I just want New Session with Handoff, focus efforts on writing the ideal
+   handoff doc".** Fresh session button, `pressFresh` and cg-threshold dropped (`docs/plans/context-guard/dropped/`
+   holds the old contract and kit test). `disarm()` and `/handoff disarm` stay.
 
 ## Units
 
@@ -89,20 +117,26 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 | cg-hint-off | hide the status-line hint (`.statusline.handoffKey` = `""`) | - |
 | cg-scaffold | manifest, hooks.json, stub module, README, CHANGELOG, validate.sh wiring | cg-hint-off |
 | cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold |
-| cg-consume-harden | ignore symlinks in the store; user-visible `systemMessage` on a partial move | cg-consume |
-| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, `keyOf`), the `/handoff [disarm]` command, `writer.test.ts` | cg-consume-harden; S2 all proceed |
-| cg-button | band, `hooks/press.ts` (`pressHandoff`/`pressFresh`), `band.test.tsx` | cg-writer |
-| cg-threshold | `hooks/threshold.ts`, `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button |
+| cg-consume-harden | ignore symlinks in the store; user-visible `systemMessage` on a partial move (PASS b1771605) | cg-consume |
+| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, `keyOf`), `/handoff [disarm]`, `writer.test.ts`; FAIL f0cf4d46, fix `cg-writer-fix1.md` | cg-consume-harden |
+| cg-handoff-doc | `hooks/doc.ts`: facts, prompt, validation, scrub, budget, md render (D9) | cg-writer-fix1 PASS |
+| cg-button | one button, `hooks/press.ts` (`pressHandoff`), `band.test.tsx`, `MANUAL-ACCEPTANCE.md` | cg-handoff-doc |
+| cg-threshold | DROPPED 2026-11-23 (D10) | - |
 
-Contracts: every unit above has `docs/plans/context-guard/contracts/<id>.md` (plus `cg-scaffold-fix1.md`). Status
-2026-11-23: cg-hint-off, cg-scaffold, cg-consume PASS; cg-consume-harden, cg-writer, cg-button, cg-threshold to dispatch.
+Contracts: `docs/plans/context-guard/contracts/<id>.md` for each live unit, plus `cg-scaffold-fix1.md` and
+`cg-writer-fix1.md`. Status 2026-11-23: cg-hint-off, cg-scaffold, cg-consume, cg-consume-harden PASS; cg-writer FAIL
+(fix1 to dispatch); cg-handoff-doc and cg-button not dispatched. cg-handoff-doc edits `handoff.ts` too, so it is
+dispatched only after cg-writer-fix1 PASSes, on that final commit; its criteria assume the caller-side `serial`, the
+`no project directory` guard and the `/handoff` texts. It retires two writer acceptance tests (free-form summary, `git`
+field); `kit/accept.sh` drops them from that unit on.
 S2 gates are all `proceed` (fork 1569 ms with content; `nothing-to-fork` on an empty session is a normal degraded case).
-Order is strictly serial: cg-button imports `serial`, `writeHandoff`, `disarm` from cg-writer's `handoff.ts`, and
-cg-threshold needs both plus cg-button's `isWorking`; all three edit `register.tsx`. None can run alone.
+Order is strictly serial: cg-handoff-doc and cg-button both build on `handoff.ts` and edit `register.tsx`.
 **Acceptance kit (spec-master, `docs/plans/context-guard/kit/`).** The test kit only lets `$` reach plugin code through
-events, so each unit's interface is a committed acceptance test (`writer.accept.test.ts`, `button.accept.test.tsx`,
-`threshold.accept.test.ts`) that criteria copy into a temp copy of `context-guard/tests/`; `manual-check.sh` checks
-MANUAL-ACCEPTANCE.md. All three ran green against a scratchpad prototype, and every mutation line was seen to fail it.
+events, so each unit's interface is a committed acceptance test (`writer.accept.test.ts`, `writer-fix1.accept.test.ts`,
+`doc.accept.test.ts`, `button.accept.test.tsx`); `accept.sh <unit>` and `mutate.sh <unit>` run them on a temp copy
+of `context-guard/`, and `manual-check.sh` checks cg-button's MANUAL-ACCEPTANCE.md (click classic and fullscreen,
+hotkey 1, the partial-move `systemMessage`, Job 9 interop on a real `/clear`, a fork round trip, handoff quality
+against the example). Each ran green on a scratchpad prototype, and every mutation was seen to fail it.
 Kit facts found on the way: a stand-in for a call answers `{ value }` (or `{ deny }`), `prompt.fill` answers
 `{ isFilled }`, `session.measure` answers the event; `$.ui.toast(text)` takes a string; `$.process.run(argv, init)` is
 positional and answers `{ exitCode, stdout, stderr }`; `$.ui.press` resolves after `onPress`; `$` may be passed only to
@@ -145,19 +179,20 @@ in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume (PASS 4ee4c05b). W2b: cg-consume-harden. W3: cg-writer. W4: cg-button. W5: cg-threshold. (W2b onward not yet dispatched.)
+- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc. W5: cg-button.
 
 ## Open Questions
 
-None open. Answered by the owner 2026-11-23:
-1. Threshold source = A: own `userConfig` `warnAtPercent` 70 and `autoAtPercent` 80; persona-config is never read
-   (Decision 7; cg-scaffold already carries these defaults).
-2. Interop rule = A: the typed handoff wins; the button sets an older pending `next.md` aside in
-   `.claude/handoff/superseded/` before arming; Job 9 unchanged (Decision 5; cg-consume already uses it).
-3. Status-line hint = C: hidden. Unit **cg-hint-off** sets `.statusline.handoffKey` to `""` in
-   `.claude/persona-config.json` (contract `docs/plans/context-guard/contracts/cg-hint-off.md`; `unit-size.sh` fails
-   closed on `.claude/` paths, so it runs full lane with a contract). It runs first, before cg-scaffold; the writer
-   edits by Bash because `harness-integrity-gate.sh` denies Write/Edit on that file from a subagent.
+Earlier OQ1-3 answered 2026-11-23 (thresholds A, now dropped; interop A; hint hidden by cg-hint-off). New, for the
+handoff document (cg-handoff-doc follows the recommended defaults until answered):
+1. **Length.** (A, recommended) summary at most 4,000 chars asked, 6,000 enforced; injected JSON at most 9,000;
+   (B) tighter, 2,000 asked / 3,000 enforced / 5,000 injected (context-rot evidence favours short, but less detail
+   survives); (C) looser, 6,000 asked / 8,000 enforced / 9,500 injected.
+2. **The user's own words.** (A, recommended) short quotes under Decisions only; (B) paraphrase, never quote;
+   (C) a separate "User said" section with verbatim quotes of preferences and constraints.
+3. **Verify before acting.** (A, recommended) `readFirst` tells the next session the summary is a lead and to check a
+   claim before acting on it; (B) no instruction, trust the summary; (C) also require the next session's first turn to
+   re-run the Tests and checks commands before any edit.
 
 ## Scribe update hint
 
