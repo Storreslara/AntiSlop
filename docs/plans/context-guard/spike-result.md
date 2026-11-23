@@ -57,7 +57,7 @@ Band drawn (classic / fullscreen): classic yes (owner screenshot); fullscreen no
 Two --plugin-dir flags both loaded:
 isWorking seen true during a turn: yes (log 16:18:50Z)
 D toast: works (log 16:17:55Z)
-C fork (ms, isAnswered, text): 7 ms, isAnswered false, nothing-to-fork on an EMPTY session; retest with content pending
+C fork (ms, isAnswered, text): first try 7 ms nothing-to-fork on an EMPTY session; retest with content (log 16:20:30Z): 1569 ms, isAnswered true, text "OK", effort medium, usage input 16 / output 4 / cache_read 29136
 B prompt.fill put /clear in the prompt: prompt.fill done (log 16:18:07Z, 16:18:18Z)
 A command.run cleared the session (and what it returned or threw): returned {"text":""}, no throw (log 16:18:16Z)
 SessionStart(clear) from the spike plugin ran: yes, /tmp/cg-spike-clear.log has 2026-11-23T16:18:16Z
@@ -65,6 +65,6 @@ Click works under classic / fullscreen:
 measure event context shape: {context:{tokens:28706,window:1000000,percent:3}, rateLimits:[{kind,percentUsed,resetsAt}], cost:{usd}, changed:[...]}; first event before any turn has only window
 
 One line per gate, each `proceed` or `revise`:
-fork: pending
+fork: proceed
 clear: proceed
 measure: proceed
