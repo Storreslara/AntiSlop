@@ -5,4 +5,4 @@
 - Plugin skeleton (cg-scaffold): manifest, hooks, stub register and consume-handoff, scaffold test.
 - consume-handoff (cg-consume): delivers the armed handoff once on /clear, yields to a typed next.md or an antislop consumed handoff, tests and interop test.
 - consume-handoff hardening (cg-consume-harden): exits untouched on a symlinked store, armed, handoff file or archive dir; a partial archive loads nothing, empties armed and prints one systemMessage notice.
-- handoff writer (cg-writer): `/handoff [disarm]` writes handoff-<gen>.md and .json from a 90 s no-tools fork (degraded git-facts handoff when unanswered), arms last, sets a pending typed next.md aside; serial FIFO writes.
+- handoff writer (cg-writer): `/handoff [disarm]` writes handoff-<gen>.md and .json from a 90 s no-tools fork (degraded git-facts handoff when unanswered), arms last, sets a pending typed next.md aside; serial FIFO writes (serialization is in the callers only; no project directory writes nothing).

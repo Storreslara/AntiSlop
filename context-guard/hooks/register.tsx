@@ -1,5 +1,5 @@
 import type { Register } from 'claude-code'
-import { disarm, setCwd, writeHandoff } from './handoff'
+import { disarm, serial, setCwd, writeHandoff } from './handoff'
 
 export const register: Register = on => {
   on('session.start', async ($, e: any, next) => {
@@ -14,9 +14,9 @@ export const register: Register = on => {
 
   on('command.run', { command: 'handoff' }, async ($, e: any) => {
     if (String(e.args ?? '').trim() === 'disarm') {
-      return { text: (await disarm($)) ? 'Handoff disarmed' : 'No handoff armed' }
+      return { text: (await serial(() => disarm($))) ? 'Handoff disarmed' : 'No handoff armed' }
     }
-    const r = await writeHandoff($, 'command')
+    const r = await serial(() => writeHandoff($, 'command'))
     if (!r.ok) return { text: `Handoff not written: ${r.reason}` }
     return { text: `Handoff written: ${r.path}${r.degraded ? ` (degraded: ${r.reason})` : ''}` }
   })

@@ -21,7 +21,7 @@ export function serial<T>(fn: () => Promise<T>): Promise<T> {
 
 let sessionCwd = ''
 export const setCwd = (cwd: string | undefined): void => {
-  if (cwd) sessionCwd = cwd
+  sessionCwd = cwd ?? ''
 }
 
 const newGen = (): string => {
@@ -31,6 +31,7 @@ const newGen = (): string => {
 
 async function paths($: EngineInterface) {
   const cwd = sessionCwd || (await $.session.cwd())
+  if (!cwd) throw new Error('no project directory')
   const home = (await $.env.get('HOME')) ?? ''
   return { cwd, store: `${home}/.claude/handoffs/${keyOf(cwd)}` }
 }
@@ -93,7 +94,7 @@ async function write($: EngineInterface, source: string): Promise<Result> {
 }
 
 export function writeHandoff($: EngineInterface, source: string): Promise<Result> {
-  return serial(() => write($, source)).catch(err => ({ ok: false, reason: String(err?.message ?? err), degraded: false, path: '' }))
+  return write($, source).catch(err => ({ ok: false, reason: String(err?.message ?? err), degraded: false, path: '' }))
 }
 
 export async function disarm($: EngineInterface): Promise<boolean> {

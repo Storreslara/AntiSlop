@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, mock, test } from 'claude-code/testing'
 import { keyOf, serial } from '../hooks/handoff'
 
 describe('writer', () => {
@@ -13,4 +13,22 @@ describe('writer', () => {
     expect(await b).toBe('ok')
     expect(order).toEqual([1, 2])
   })
+  for (const cwd of ['', undefined]) {
+    test(`no project directory (${JSON.stringify(cwd)}) writes nothing`, async ($, on) => {
+      mock.clock(on)
+      const writes: string[] = []
+      on('session.start', ($: any, e: any) => ({ cwd: e.cwd }))
+      on('command.register', () => ({ value: undefined }))
+      on('env.get', ($: any, e: any) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+      on('session.cwd', () => ({ value: cwd }))
+      on('fs.exists', () => ({ value: false }))
+      on('fs.write', ($: any, e: any) => { writes.push(String(e.path)); return { value: undefined } })
+      on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))
+      on('model.fork', () => ({ value: { isAnswered: false, reason: 'x' } }))
+      await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '' } as any)
+      const r: any = await $.command.run({ command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any)
+      expect(r.text).toBe('Handoff not written: no project directory')
+      expect(writes).toEqual([])
+    })
+  }
 })
