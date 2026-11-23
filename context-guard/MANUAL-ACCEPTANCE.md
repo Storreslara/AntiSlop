@@ -11,7 +11,7 @@ Result:
 
 ## Click (classic renderer)
 
-1. In the classic renderer, click the button while idle.
+1. In the classic renderer, click the button while idle. Then record whether the click works at all; clicking is unproven live in either renderer.
 2. Expect the toast "Writing session handoff (up to 90 s)...", then the session clears and the handoff is delivered.
 3. Click it during a turn: expect "Wait for the turn to finish", and the label dims.
 
@@ -19,8 +19,8 @@ Result:
 
 ## Click (fullscreen renderer)
 
-1. Run `/tui fullscreen`, then repeat the click steps from the classic section.
-2. Expect the same toasts, the same clear, and the band still drawn.
+1. Run `/tui fullscreen`, then repeat the click steps from the classic section. Then record whether the click works here.
+2. If it works, expect the same toasts, the same clear, and the band still drawn.
 
 Result:
 
@@ -44,15 +44,15 @@ Result:
 
 ## Interop with antislop Job 9
 
-1. With antislop installed, press the button, then check a real `/clear` with a typed `next.md` and with an antislop consumed handoff present.
-2. Expect context-guard to yield to the typed `next.md` and to the antislop handoff, and to deliver nothing twice.
+1. With antislop installed, run `/cg-handoff` (it arms, no clear), then `/antislop:handoff-clear` to leave an antislop typed handoff pending, then `/clear`. The button is no use here: it clears at once and sets a pending `next.md` aside.
+2. Expect context-guard to yield to the typed handoff, and to deliver nothing twice. Repeat with an antislop consumed handoff present instead.
 
 Result:
 
 ## Fork round trip
 
 1. Press the button in a session with real history; time the write.
-2. Expect `handoff-<gen>.md` and `.json` written within 90 s from the fork summary, `armed` written last, and a clear that follows only after the write succeeds.
+2. Expect `handoff-<gen>.md` and `.json` written within 90 s (a degraded git-facts handoff is allowed when the fork does not answer), `armed` written last, and a clear that follows only after the write succeeds.
 3. Check `$.fs.list` returns dotfiles such as `.pending-review.*`: the handoff's pending-review count must match the files in `.claude/`.
 
 Result:
