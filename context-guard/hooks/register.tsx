@@ -1,5 +1,18 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+import { pressHandoff } from './press'
 import { disarm, noteStart, serial, setCwd, writeHandoff } from './handoff'
+
+let isWorking = false
+
+function press($: EngineInterface): Promise<void> {
+  return pressHandoff({
+    isWorking: () => isWorking,
+    toast: t => void $.ui.toast(t),
+    write: () => serial(() => writeHandoff($, 'button')),
+    run: c => $.command.run({ command: c }),
+    fill: t => $.prompt.fill({ text: t }),
+  })
+}
 
 export const register: Register = on => {
   on('session.start', async ($, e: any, next) => {
@@ -22,5 +35,13 @@ export const register: Register = on => {
     return { text: `Handoff written: ${r.path}${r.degraded ? ` (degraded: ${r.reason})` : ''}` }
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => next(e))
+  on('ui.render', { component: 'AbovePrompt' }, ($, e: any) => {
+    isWorking = !!e.props.isWorking
+    const { Box, Button } = $.ui.resolve(e)
+    return (
+      <Box>
+        <Button key="handoff" hotkey="1" label="New session with handoff" dimColor={isWorking} onPress={() => press($)} />
+      </Box>
+    )
+  })
 }
