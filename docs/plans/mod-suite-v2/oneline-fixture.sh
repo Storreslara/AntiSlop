@@ -13,5 +13,5 @@ g add -A; g commit -m 'docs(p): contracts'
 echo x > "$d/s"; g add -A; g commit -m 'feat: a (u1) (u2) (u3) (u4) (u5) (u6) (u7) (u8) (u9) (u10)'
 h(){ printf '{"session_id":"%s","hook_event_name":"PreToolUse","tool_name":"Agent","cwd":"%s","tool_input":{"prompt":"%s"}}' "$1" "$d" "$2" | CLAUDE_PROJECT_DIR=$d bash hooks/scripts/active-spec.sh; }
 t(){ if [ -n "${3:-}" ]; then printf '%s\n' "$3" > "$d/.claude/persona-config.json"; else rm -f "$d/.claude/persona-config.json"; fi
-  printf '{"model":{"id":"claude-opus-4-7","display_name":"Opus 4.7 (1M context)"},"session_id":"%s","workspace":{"project_dir":"%s"},"context_window":{"context_window_size":1000000,"used_percentage":%s}}' "$1" "$d" "$2" | bash bin/statusline.sh; }
+  printf '{"model":{"id":"claude-opus-4-7","display_name":"Opus 4.7 (1M context)"},"session_id":"%s","workspace":{"project_dir":"%s"},"context_window":{"context_window_size":1000000,"used_percentage":%s}}' "$1" "$d" "$2" | bash "${STATUSLINE:-bin/statusline.sh}"; }
 w(){ sed 's/\x1b\[[0-9;]*m//g' | LC_ALL=C.UTF-8 awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }'; }

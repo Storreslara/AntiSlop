@@ -11,4 +11,4 @@ c(){ echo "$RANDOM" >> "$d/$1"; g add -A; g commit -m "$2" -m "${3:-.}"; }
 c s 'feat: a (u1)'; c s 'feat: b' 'does u3'; c s 'feat: c (u20)'
 c docs/plans/p/n 'docs(p): u2 fix contract (u2)'
 h(){ printf '{"session_id":"%s","hook_event_name":"PreToolUse","tool_name":"Agent","cwd":"%s","tool_input":{"prompt":"%s"}}' "$1" "$d" "$2" | CLAUDE_PROJECT_DIR=$d bash hooks/scripts/active-spec.sh; }
-s(){ printf '{"model":{"id":"claude-opus-5-5","display_name":"M"},"session_id":"%s","workspace":{"project_dir":"%s"},"context_window":{"context_window_size":1000000,"used_percentage":10}}' "$1" "$d" | bash bin/statusline.sh; }
+s(){ printf '{"model":{"id":"claude-opus-5-5","display_name":"M"},"session_id":"%s","workspace":{"project_dir":"%s"},"context_window":{"context_window_size":1000000,"used_percentage":10}}' "$1" "$d" | bash "${STATUSLINE:-bin/statusline.sh}"; }
