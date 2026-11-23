@@ -3,6 +3,29 @@
 Dated log of persona-driven work in this repo. Distinct from the project's
 own `CHANGELOG.md` (which tracks plugin version releases for consumers).
 
+## 2026-11-23 (context-guard: handoff button and handoff document, complete)
+Plan `docs/plans/2026-11-23-context-guard.md` (v3). Eight units, each at reviewer PASS (contracts in `docs/plans/context-guard/contracts/`): cg-hint-off `dda9c86a`, cg-scaffold `be9a73f8` (fix1), cg-consume `4ee4c05b`, cg-consume-harden `b1771605`, cg-writer `fada4b90` (fix1), cg-handoff-doc `877d654c` (fix1, fix2), cg-doc-status `e2b3f481`, cg-button `05837b9f`. No tracker issue exists for any of these units, so none were closed.
+- **What shipped:** the `context-guard/` plugin. One band button, "New session with handoff" (hotkey 1), writes a handoff document, arms it and clears. `/handoff [disarm]` writes or cancels one by hand. A `SessionStart` (clear) hook loads the armed handoff once and yields to the typed `/antislop:handoff-clear` note. The handoff document holds facts collected by code and the previous model's summary under nine headings, with a secret scrub and a 9,000-character JSON cap. Clicking needs `/tui fullscreen`.
+- **Owner cuts:** cg-threshold (auto-write at 70 and 80 percent), the "Fresh session" button, and v2-keybind-doc with the S1 keybinding spike (superseded by the button). Dropped contracts are in `docs/plans/context-guard/dropped/`.
+- **Glossary:** `CONTEXT.md` gains **handoff document** and a dated line on **session handoff** (two stores). `docs/harness-glossary.md` gains **conflicting**, **PASS by citation**, **armed generation** and **context-guard store**, routed as harness terms by the routing rule (they need the marker and hook mechanics). The plan's scribe hint put the last two in `CONTEXT.md`; that was not followed, for this reason.
+- **Conventions** (`conventions.md`): the plugin module API, the quiet validate wrapper, mutation-runner exit behaviour, anchored parses, `unknown (reason)`, `pkill -f`, and callers-only `serial()`. The `|| true` rule was already recorded (ms-install) and is not repeated.
+- **Open follow-ups from the PASS notes (not blocking):**
+  - Citation search reads the whole `.pass`, so a match on line 1 counts; it should read only the lines after line 1. An equal-second timestamp reads PASS; it should read conflicting.
+  - The `conflicting (...)` pointer is cut to 80 characters for ids longer than about 11 (`doc.ts:157`). `k in counts` should be `Object.hasOwn` (`doc.ts:153`).
+  - The commit is taken from anywhere on line 1 (`doc.ts:25`); a NaN timestamp can flip a verdict (`doc.ts:20`); the non-array `boundPlan` branch leaves `session` uncapped (`doc.ts:142`).
+  - Button: when `command.run('clear')` and `prompt.fill` both throw, no message shows (`press.ts:22`). It never returns `next(e)` (`register.tsx:38`), so a lower `AbovePrompt` hook is hidden, and it does not yield on a survey.
+  - Writer: a nested `serial()` blocks later writes; disarm has no catch for the new no-project throw; a whitespace or relative cwd is accepted (`handoff.ts:34`).
+  - Packaging: `context-guard/README.md` still advertises `autoAtPercent`; the manifest still has the unused warn and auto `userConfig` entries. The scaffold fixture still has the TS2345 warning the reviewer noted (missing `isCollapsed`); check whether it is fixed.
+  - `MANUAL-ACCEPTANCE.md`: the launch line uses a relative `--plugin-dir context-guard` and omits the antislop `--plugin-dir`; the partial-move step needs a check.
+  - Test gaps: serial removal (button write, disarm), fill after a successful clear, the failure reason in the toast, lowercase-only commit hex.
+  - Live-unproven: clicking, `$.fs.list` dotfiles, the `systemMessage` display on a partial archive.
+- **Owner must do:**
+  1. Decide the citation rule and equal-second rule, then dispatch a fix unit for the follow-ups above (context-guard files are out of scribe scope).
+  2. Pick one name for the partial-archive event: code and CHANGELOG say "partial archive", the plan and MANUAL-ACCEPTANCE say "partial move".
+  3. Run the live checks in `MANUAL-ACCEPTANCE.md` in a fullscreen session.
+  4. Set the minimum Claude Code version for function hooks. The API was read from the 2.1.330 binary, and the plugin needs `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1`.
+  5. Update the plan (the plan is at its size cap, so use an appendix): line 3 still says "draft for owner approval"; the status block around lines 137-146 still says cg-handoff-doc FAILed and cg-button follows (all eight are PASS); line 190 says the v2 wrong-commit case is fixed, but that holds only for body lines.
+
 ## 2026-11-22 (mod-suite: AntiSlop Mod Suite, complete)
 Plan `docs/plans/2026-11-22-mod-suite.md`, five units, each at reviewer PASS (contracts in `docs/plans/mod-suite/contracts/`): ms-ctxbar `fd125894`, ms-specbar `848f1ccf` (fix1 contract ms-specbar-fix1), ms-install `bd49a786` (code `99df9ce9`, owner settings commit `1b0ec55c`; fix1 contract ms-install-fix1), ms-handoff-cmd `00e1f6af`, ms-handoff-inject `8078842f`. No tracker issue names any of the five units, so none was closed.
 - **What shipped:** a 10-cell context bar on status line line 1 (green, yellow at a per-model token threshold, red at 80% of the window); a blue N/M spec bar from `hooks/scripts/active-spec.sh` for the session that chose a plan; `templates/settings-fragment.json` and `--update` backfill of `statusLine`, never overwriting one; `/antislop:handoff-clear` and the session-start hook that loads `.claude/handoff/next.md` once after `/clear`.

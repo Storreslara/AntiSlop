@@ -606,7 +606,23 @@ _Avoid_: current plan, active plan
   feature. It is distinct from the [[handoff note]] (task-master's resume file)
   and from the WIP sentinel, which marks work in progress rather than a session
   boundary.
+  Dated 2026-11-23: a second store exists, the context-guard plugin's
+  handoff documents. A `/clear` loads one of the two, never both: the typed
+  note wins, and the other is moved aside rather than loaded. The
+  [[handoff document]] is the context-guard form of this note.
 _Avoid_: handoff note, resume file
+
+**handoff document**:
+(units cg-writer and cg-handoff-doc, 2026-11-23) — the file the context-guard
+  plugin writes for a [[session handoff]]: the `/handoff` command and the "New
+  session with handoff" button write it, and the next `/clear` loads it once.
+  It has two parts, kept apart and labelled. The **facts** are collected by code
+  (branch, commit, working-tree status, diff stat, recent commits, each unit's
+  verdict, counts). The **summary** is the previous model's account under nine
+  fixed headings. The next session is told that the facts are reliable and that
+  the summary is a lead to check before acting. A fact that cannot be read is
+  written as `unknown (<reason>)`, never as a value.
+_Avoid_: handoff note (the task-master resume file), resume file, handoff file
 
 **rubric v2**:
 (unit blc-7, 2026-10-09) — the second scoring table of `bin/contract-score.js`,

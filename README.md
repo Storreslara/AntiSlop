@@ -120,6 +120,20 @@ warnings, skips and unclassified output, then a `Full log:` path; pass
 `--verbose` or set `ANTISLOP_VALIDATE_VERBOSE=1` for every line (CI does).
 By default it runs the sections in parallel lanes; `--serial` runs them one after another.
 
+## Context guard (experimental)
+
+A "New session with handoff" button (press `1` with an empty prompt) writes a
+handoff document and clears the session. It needs Claude Code with function
+hooks, and runs from a checkout:
+
+```
+cd <repo> && CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude --plugin-dir <repo>/context-guard --plugin-dir <repo>
+```
+
+Clicking needs the fullscreen renderer: run `/tui fullscreen` first. Without
+function hooks the button does not appear, and the typed
+`/antislop:handoff-clear` still works. See `context-guard/README.md`.
+
 ## Docs
 
 - `CONTEXT.md` — domain glossary. `docs/harness-glossary.md` — gates,

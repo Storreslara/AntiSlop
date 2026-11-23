@@ -3680,3 +3680,19 @@ _Avoid_: portability rules, bash 3.2 rules
 
 **ff-only ignored-file overwrite**:
 (plan 2026-11-19-swarm-parallel, plan appendix measurement of 2026-11-20) — `git merge --ff-only` on its own overwrites an ignored file that the incoming commits add, with no refusal. The step after a [[join step]] is therefore `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<id>`; a refusal parks the wave. Source: `docs/plans/swarm-parallel/appendix.md` (Edge cases entry, "measured"); I did not re-run the measurement in this pass.
+
+**conflicting** (unit status):
+(unit cg-doc-status, 2026-11-23) — the status that the context-guard handoff document reports for a unit when its `.pass` and `.fail` markers disagree and the `.pass` does not cite the newer FAIL. It is shown as `conflicting (PASS and FAIL markers disagree; see .claude/reviewed/<id>.*)`, so a human decides. It is neither PASS nor FAIL. On the 836 real units at the time, 8 read conflicting.
+_Avoid_: unknown (that word is the unreadable-fact form in the handoff document), mixed status
+
+**PASS by citation**:
+(unit cg-doc-status, 2026-11-23) — a unit whose `.pass` is older than its newest `.fail` still reads PASS when the `.pass` names that FAIL's timestamp, because the reviewer re-verified the failed defects and says so (unit 244 is the case). The rule today is a plain substring test, so a match on line 1 also counts. A narrower test that reads only the lines after line 1 is a recorded follow-up, not shipped.
+_Avoid_: override, re-verified (use only for the citation itself)
+
+**armed generation**:
+(unit cg-consume, 2026-11-23) — the handoff generation named in the `armed` file of the context-guard store. The SessionStart hook for `clear` loads it once, then empties `armed`. The generation id is a UTC timestamp plus six random `[a-z0-9]` characters. Arming is the last step of a write. When the typed handoff `.claude/handoff/next.md` is present at the `/clear`, the generation moves to `superseded/` instead of loading, so one `/clear` loads one handoff.
+_Avoid_: armed handoff, pending handoff
+
+**context-guard store**:
+(unit cg-writer, 2026-11-23) — the directory `~/.claude/handoffs/<project-key>/` that holds context-guard's handoff pairs (`handoff-<gen>.md` and `.json`) with the `armed` file and the `consumed/`, `superseded/` and `disarmed/` folders. `<project-key>` is the project directory with every character outside `[A-Za-z0-9]` replaced by `-`, which is how `~/.claude/projects/` names it. It is a second store, distinct from the typed handoff under `.claude/handoff/`.
+_Avoid_: handoff dir, handoff folder

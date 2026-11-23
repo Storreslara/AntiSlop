@@ -85,5 +85,20 @@
   (ms-specbar-fix1, 2026-11-22) — its guard is `git diff --quiet HEAD -- hooks`
   (line 147). Commit hook edits before running it, as the fix contract's
   criterion 4 does.
+- **context-guard plugin module API** (units cg-scaffold to cg-button, 2026-11-23; from the plan's API table and the S2 spike):
+  - Function hooks are early access. The module loads only with `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1`; without it the band and button never appear, though the `SessionStart` command hook still runs.
+  - Modules are listed in `hooks.json` (`"modules": ["./register.tsx"]`).
+  - The kit reaches `$` only through events. A helper that receives `$` must be a `function` declaration.
+  - The band is `ui.render` with `AbovePrompt`. A `Button` takes `label` (its text; children are only a fallback) and `hotkey`.
+  - `$.command.run({ command: 'clear' })` works from `onPress`; S2 proceeded (commit 874948d4).
+  - `$.model.fork({ prompt, effort? })` takes no timeout. The 90 s cap is a race against `$.clock.after(90000)`.
+  - `session.measure` is an event with fields `context`, `rateLimits`, `cost` and `changed`. The shape of `context` is still unrecorded.
+  - The engine rejects a `session.start` without a cwd, so a cwd reaches the plugin only as a string.
+- **Quiet `tests/validate.sh`** (2026-11-23) — the wrapper prints nothing on success. A criterion that reads its output sets `ANTISLOP_VALIDATE_VERBOSE=1`.
+- **Mutation runners** (2026-11-23) — a kit mutation runner exits 0 and prints nothing when every mutant is caught, and prints `no-change: <name>` when a mutant's target text is absent. Never end it with `&& echo`: that leaked a status and failed a criterion (cg-writer).
+- **Anchor every text-format parse** (2026-11-23) — a parse of a marker line, header or id must anchor its pattern (`^`, and the id followed by a space). Review found an unanchored match three times on this plan. Test each anchor with a mutant.
+- **An unreadable fact is `unknown (<reason>)`** (2026-11-23) — a read that failed is written as `unknown (reason)`, never as `none`, `0` or a value.
+- **`pkill -f` kills your own shell** (2026-11-23) — when the pattern also appears in your command text, `pkill -f <pattern>` matches your own shell. Kill by PID, or keep the pattern out of the command.
+- **Callers serialize, not the definition** (cg-writer, 2026-11-23) — call `serial()` only from the callers (`/handoff` and the button), never from inside a serial task. A nested `serial()` never settles and blocks every later write for the process.
 - See also the [project constitution](../constitution.md) for the
   human-ratified version of several of these rules, with rationale.
