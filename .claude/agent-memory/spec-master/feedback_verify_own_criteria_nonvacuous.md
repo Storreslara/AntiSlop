@@ -349,6 +349,14 @@ Trap 14 (ocigf-4, 2026-10-05): a smoke criterion that narrows PATH to `/usr/bin:
 
 Trap 15 (sp-recheck, 2026-11-20): `grep -c '^OK +\(tag\)'` pinned to `1` cannot pass when the suite reuses one tag across several `want` lines (unit-bookkeeping.test.sh does: l2-b6 x4). Use `o=$(suite) && grep -cm1 ... <<<"$o"` (exit-gated, deduped). Also: a `cmp` placed AFTER `--update --force-render` is tautological for a registered copy (the renderer just rewrote it, or exited 2 on divergence); put the cmp BEFORE the render.
 
+**Fourteenth trap - a `grep -c` whose wanted count is `0` exits 1.** If it is the
+LAST command of a `run:` line, "exit: 0 / stdout: `0`" can never both hold
+(ms-install FAIL 2026-11-23, criterion 2 ending `| grep -c '^FAIL'`). Append
+`|| true`, and prove the guard is not vacuous with a canned-input criterion that
+feeds the same pipeline a FAIL line. Also: `review-precheck.sh` ignores any
+contract-level "Prefix every run with" line - every `run:` must be self-contained
+(source a committed fixture instead).
+
 See [[feedback-no-forced-changes]], [[feedback-baselines-expire]],
 [[technique-zero-usage-is-not-evidence]],
 [[verify-deferred-issue-premises]],
