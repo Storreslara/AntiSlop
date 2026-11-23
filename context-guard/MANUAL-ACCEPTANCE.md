@@ -59,3 +59,10 @@ Result:
 2. Compare it against `docs/plans/context-guard/handoff-example.md`: nine headings, facts correct, no secrets, a usable Next step.
 
 Result:
+
+## Command name
+
+1. Run `/cg-handoff`: it appears in the command list and writes a handoff. Run `/handoff`: it still runs the `handoff` skill, not context-guard.
+2. Expect no toast on start; if the host refuses the name, expect one toast `context-guard: /cg-handoff is not available: <reason>` and the button still drawn.
+
+Result:

@@ -26,7 +26,7 @@ describe('writer', () => {
       on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))
       on('model.fork', () => ({ value: { isAnswered: false, reason: 'x' } }))
       await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '' } as any)
-      const r: any = await $.command.run({ command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any)
+      const r: any = await $.command.run({ command: 'cg-handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any)
       expect(r.text).toBe('Handoff not written: no project directory')
       expect(writes).toEqual([])
     })

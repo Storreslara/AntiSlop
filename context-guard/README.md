@@ -1,6 +1,6 @@
 # context-guard
 
-Warns when the context window fills up and offers a one-click handoff and clear. Early access: it needs function hooks.
+A "New session with handoff" button above the prompt, and `/cg-handoff [disarm]` to write a handoff for the next session or disarm it. Early access: it needs function hooks.
 
 Launch:
 

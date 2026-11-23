@@ -3,6 +3,9 @@ import { pressHandoff } from './press'
 import { disarm, noteStart, serial, setCwd, writeHandoff } from './handoff'
 
 let isWorking = false
+let registered = true
+
+export const COMMAND = 'cg-handoff'
 
 function press($: EngineInterface): Promise<void> {
   return pressHandoff({
@@ -14,19 +17,25 @@ function press($: EngineInterface): Promise<void> {
   })
 }
 
+async function registerCommand($: EngineInterface): Promise<void> {
+  try {
+    await $.command.register({ name: COMMAND, description: 'Write a handoff for the next session, or disarm it.', argumentHint: '[disarm]' })
+  } catch (error) {
+    registered = false
+    void $.ui.toast(`context-guard: /${COMMAND} is not available: ${String(error).split('\n')[0]}`)
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e: any, next) => {
     setCwd(e.cwd)
-    try {
-      await $.command.register({ name: 'handoff', description: 'Write a handoff for the next session, or disarm it.', argumentHint: '[disarm]' })
-    } catch (error) {
-      void $.ui.toast(`context-guard: /handoff is not available (${String(error)})`)
-    }
+    await registerCommand($)
     await noteStart($)
     return next(e)
   })
 
-  on('command.run', { command: 'handoff' }, async ($, e: any) => {
+  on('command.run', { command: COMMAND }, async ($, e: any, next) => {
+    if (!registered) return next(e)
     if (String(e.args ?? '').trim() === 'disarm') {
       return { text: (await serial(() => disarm($))) ? 'Handoff disarmed' : 'No handoff armed' }
     }
