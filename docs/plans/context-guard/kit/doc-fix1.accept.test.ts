@@ -95,11 +95,11 @@ describe('accept', () => {
     expect(j.facts.plan.units.length).toBeLessThanOrEqual(10); expect(j.facts.plan.hidden).toBe(50)
     expect(j.summary.Goal).toBe('g'.repeat(600)); expect(j.summary['Next step']).toBe('n'.repeat(1500))
   })
-  test('a newer .fail beats an older .pass, and a newer .pass beats an older .fail', async ($, on) => {
+  test('a newer .fail than the .pass is conflicting, and a newer .pass is PASS', async ($, on) => {
     const files = { [`${CWD}/.claude/active-spec`]: 'session=s plan=docs/plans/p unit=a\n', [`${CWD}/docs/plans/p/contracts/a.md`]: 'x', [`${CWD}/docs/plans/p/contracts/b.md`]: 'x',
       [`${CWD}/.claude/reviewed/a.pass`]: 'PASS a 2026-11-23T10:00:00Z commit: abc1234 criteria: x\n', [`${CWD}/.claude/reviewed/a.fail`]: 'FAIL a 2026-11-23T09:00:00Z\ntier: sonnet\n- d\n\nFAIL a 2026-11-23T11:00:00Z\ntier: sonnet\n- d\n',
       [`${CWD}/.claude/reviewed/b.fail`]: 'FAIL b 2026-11-23T10:00:00Z\ntier: sonnet\n- d\n', [`${CWD}/.claude/reviewed/b.pass`]: 'PASS b 2026-11-23T12:00:00Z commit: abc1234 criteria: x\n' }
     const { j } = await run($, on, full(), { files })
-    expect(j.facts.plan.units).toEqual([['a', 'FAIL', ''], ['b', 'PASS', 'abc1234']])
+    expect(j.facts.plan.units).toEqual([['a', 'conflicting (PASS and FAIL markers disagree; see .claude/reviewed/a.*)', ''], ['b', 'PASS', 'abc1234']])
   })
 })

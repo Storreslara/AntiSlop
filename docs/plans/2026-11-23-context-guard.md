@@ -128,7 +128,8 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 | cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold |
 | cg-consume-harden | ignore symlinks in the store; user-visible `systemMessage` on a partial move (PASS b1771605) | cg-consume |
 | cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, `keyOf`), `/handoff [disarm]`, `writer.test.ts`; FAIL f0cf4d46, fix `cg-writer-fix1.md` | cg-consume-harden |
-| cg-handoff-doc | `hooks/doc.ts`: facts, prompt, validation, scrub, budget, md render (D9) | cg-writer-fix1 PASS |
+| cg-handoff-doc (PASS 877d654c) | `hooks/doc.ts`: facts, prompt, validation, scrub, budget, md render (D9) | cg-writer-fix1 PASS |
+| cg-doc-status | unit status: clean PASS/FAIL or `conflicting`; real timestamps; positional commit; counts | cg-handoff-doc |
 | cg-button | one button, `hooks/press.ts` (`pressHandoff`), `band.test.tsx`, `MANUAL-ACCEPTANCE.md` | cg-handoff-doc |
 | cg-threshold | DROPPED 2026-11-23 (D10) | - |
 
@@ -185,6 +186,24 @@ greatest timestamp, no valid header = `unknown (unparseable marker)`. All 825 `.
 this repo's `.claude/reviewed` match it (checked 2026-11-23); `kit/markers.fixture.ts` holds five real excerpts.
 `kit/mutate.sh` now prints `no-change: <name>` when a mutation's target text is absent, so a mutation criterion
 fails before the fix instead of passing vacuously.
+cg-handoff-doc PASS (877d654c, opus). Its review found that "newest timestamp wins" reports FAIL for units that
+ended in PASS, because some FAIL headers carry hand-typed later timestamps. Owner (2026-11-23): "say conflicting when
+unsure". Unit **cg-doc-status** (`contracts/cg-doc-status.md`): only one marker → PASS or FAIL; both → PASS if the
+`.pass` is newer than the newest FAIL header, or if the `.pass` names that FAIL's timestamp (244: "Re-verified … from
+244.fail (2026-08-07T17:42:00Z)"); otherwise `conflicting (PASS and FAIL markers disagree; see .claude/reviewed/<id>.*)`.
+Rejected as evidence: `git merge-base --is-ancestor <pass commit> HEAD` (it shows the passed work is in history, not
+which verdict came last) and file mtimes (they agree with the PASS in all 10 cases here, but a copy or restore resets
+them, so they cannot make a claim "sure"). Real corpus, 836 units: 818 PASS (816 by timestamp, 2 by citation: 244,
+item19-3-close-registration-gap), 10 FAIL (fail only: 380, esc-chat-1-record, gh277, gh288-2, gh295-1b, gh403,
+harness-integrity-gate-hardening, hdg-prose-2, label-ui, spec2-unitE), 8 conflicting (237, abt-u07, abt-u10,
+abt-u15b, dash-rail-collapse-1, gh323, gh348-3, rv-harden2), 0 unknown. A genuine re-review FAIL after a PASS also
+reads `conflicting`; the data cannot tell it from a hand-typed stamp, so the document says so. In the unit too: impossible
+timestamps are not headers; the commit is the field right after the timestamp only; `conflicting` and `unknown` are
+counted. Follow-ups from the PASS notes: a `-fixN` contract with no base hides that unit (omission), a trailing space
+drops a FAIL header (0 real cases), the non-array `boundPlan` branch leaves `session` uncapped, and missing tests for
+id-prefix anchoring, a missing `active-spec`, and the unknown count. Kit edits for this unit (`doc-status.accept.test.ts`,
+`markers-status.fixture.ts`, two renamed expectations in `doc-fix1`/`doc-fix2`, runner entries) were done
+2026-11-23 before any cg-doc-status writer ran; order is cg-doc-status, then cg-button.
 Loose-parse audit of the unit (same defect class, found twice):
 - Marker headers: wrong unit status. **Fixed in fix2.**
 - `.pass` commit taken from anywhere in the file: a v2 marker (no `commit:` on line 1) could show a body sha as the
@@ -222,7 +241,7 @@ Loose-parse audit of the unit (same defect class, found twice):
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc. W5: cg-button.
+- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc (PASS). W4b: cg-doc-status. W5: cg-button.
 
 ## Open Questions
 

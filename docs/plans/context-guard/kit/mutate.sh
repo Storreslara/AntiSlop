@@ -23,14 +23,20 @@ case "$1" in
     m "s/if (typeof v === 'string') return scrub(v)/if (typeof v === 'string') return v/" 'facts are scrubbed too' doc.ts "$D"
     m 's/GOAL_CAP = 600/GOAL_CAP = 6000/' 'Goal over 600 and Next step over 1500 are truncated with a warning' doc.ts "$D"
     m 's/UNITS_SHOWN = 10/UNITS_SHOWN = 100/' 'the worst case stays within 9000 characters and the facts within 3200' doc.ts "$D"
-    m "s/^export const passWins = .*$/export const passWins = (p: string, f: string): boolean => p !== ''/" 'a newer .fail beats an older .pass, and a newer .pass beats an older .fail' doc.ts "$D" ;;
+    m "s/^export const passWins = .*$/export const passWins = (p: string, f: string): boolean => p !== ''/" 'a newer .fail than the .pass is conflicting, and a newer .pass is PASS' doc.ts "$D" ;;
   cg-handoff-doc-fix2) D="doc-fix2.accept.test.ts markers.fixture.ts"
-    m 's/^const failRe = .*$/const failRe = (id: string): RegExp => \/^FAIL +\\S+ +(\\S+)\/gm/' 'real markers: a .fail body line starting with FAIL is not a header' doc.ts "$D"
-    m 's/xs\.sort(.*)\.pop()/xs.pop()/' 'a newer real FAIL header after an older .pass is FAIL; the greatest timestamp wins' doc.ts "$D"
+    m 's/^const failRe = .*$/const failRe = (id: string): RegExp => new RegExp(`^FAIL ${esc(id)} (${TS})`, "gm")/' 'a header-shaped body line for another id is ignored' doc.ts "$D"
+    m 's/xs\.sort(.*)\.pop()/xs.pop()/' 'a newer real FAIL header after an older .pass is conflicting; the greatest timestamp decides' doc.ts "$D"
     m 's/esc(id)/"\\\\S+"/g' 'a header-shaped body line for another id is ignored' doc.ts "$D"
     m 's/esc(id)/"\\\\S+"/g' 'a .pass whose line 1 is not its header, or names another id, is unknown, not open' doc.ts "$D"
     m 's/const first = text\.split(.*$/const first = text.split("\\n").find(l => l.startsWith("PASS ")) ?? ""/' 'a .pass whose line 1 is not its header, or names another id, is unknown, not open' doc.ts "$D"
     m 's/^const POINTER = .*$/const POINTER = \/()plan=(\\S+) unit=(\\S+)\//' 'an active-spec that is not one session= plan= unit= line is unknown, and a valid one keeps its session' doc.ts "$D" ;;
+  cg-doc-status) D="doc-status.accept.test.ts markers-status.fixture.ts"
+    m 's/if (pass\.includes(f)) return/if (false) return/' 'real markers: a .pass naming the FAIL it fixed is PASS; a newer FAIL it does not name is conflicting' doc.ts "$D"
+    m "s/return \[id, CONFLICT(id), ''\]/return [id, 'FAIL', '']/" 'pass-then-fail without a citation is conflicting; fail-then-pass is PASS; fail only is FAIL' doc.ts "$D"
+    m 's/^const realTs = .*$/const realTs = (t: string): boolean => true/' 'impossible timestamps are not headers' doc.ts "$D"
+    m 's/^export const commitOf = .*$/export const commitOf = (first: string): string => (first.match(\/ commit: ([0-9a-f]{7,40})\/)?.[1] ?? "").slice(0, 7)/' 'the commit is the field right after the timestamp, nowhere else' doc.ts "$D"
+    m 's/^export const countKey = .*$/export const countKey = (s: string): string => s/' 'real markers: a .pass naming the FAIL it fixed is PASS; a newer FAIL it does not name is conflicting' doc.ts "$D" ;;
   cg-button) B=button.accept.test.tsx
     m 's/busy = true/busy = false/' 'a second press while busy toasts and does not write twice' press.ts $B
     m "s#'/clear'#'/nope'#" 'a clear that throws falls back to filling /clear' press.ts $B

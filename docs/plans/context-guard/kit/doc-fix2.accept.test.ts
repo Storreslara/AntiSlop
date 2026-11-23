@@ -46,9 +46,9 @@ describe('accept', () => {
     expect(p.units.find((u: string[]) => u[0] === '128')[2]).toBe('')
     expect(md).toContain('5 PASS')
   })
-  test('a newer real FAIL header after an older .pass is FAIL; the greatest timestamp wins', async ($, on) => {
+  test('a newer real FAIL header after an older .pass is conflicting; the greatest timestamp decides', async ($, on) => {
     const { p } = await plan($, on, { [`${C}/a.md`]: 'x', [`${R}/a.pass`]: `PASS a ${ts(10)} commit: abc1234 criteria: x\n`, [`${R}/a.fail`]: `FAIL a ${ts(11)}\ntier: opus\n- d\n\nFAIL a ${ts(9)}\ntier: sonnet\n- d\n` })
-    expect(p.units).toEqual([['a', 'FAIL', '']])
+    expect(p.units).toEqual([['a', 'conflicting (PASS and FAIL markers disagree; see .claude/reviewed/a.*)', '']])
   })
   test('a header-shaped body line for another id is ignored', async ($, on) => {
     const { p } = await plan($, on, { [`${C}/a.md`]: 'x', [`${R}/a.pass`]: `PASS a ${ts(10)} commit: abc1234 criteria: x\n`, [`${R}/a.fail`]: `FAIL a ${ts(9)}\ntier: sonnet\n- d\nFAIL b ${ts(12)}\nFAIL a ${ts(12)} quoted in prose\n` })

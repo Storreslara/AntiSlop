@@ -7,7 +7,7 @@ Plan `2026-11-23-context-guard` G1, D6 (owner 2026-11-23: one button only). Sati
 - `tests/band.test.tsx` (`describe('band'`); delete the stale `scaffold.test.ts`. `context-guard/MANUAL-ACCEPTANCE.md` passing `kit/manual-check.sh`, each section with steps and a `Result:` line. One CHANGELOG bullet. Commit before criterion 5.
 
 ## Depends on
-- cg-handoff-doc
+- cg-doc-status
 
 ## Affected files
 - `context-guard/hooks/press.ts`
@@ -23,7 +23,7 @@ Plan `2026-11-23-context-guard` G1, D6 (owner 2026-11-23: one button only). Sati
 ## Acceptance criteria
 1. run: `bash docs/plans/context-guard/kit/accept.sh cg-button`
    exit: 0
-   stdout: `44` then `0`
+   stdout: `48` then `0`
 2. run: `bash docs/plans/context-guard/kit/mutate.sh cg-button`
    exit: 0
    stdout: empty
