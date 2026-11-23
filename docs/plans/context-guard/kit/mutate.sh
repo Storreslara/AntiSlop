@@ -9,13 +9,19 @@ case "$1" in
     m 's/return write($, source).catch(/return serial(() => write($, source)).catch(/' 'answered fork writes md and json, then arms last' handoff.ts "$W"
     m "s/if (!cwd) throw new Error('no project directory')//" "no project directory ('') writes nothing" handoff.ts "$W"
     m "s/serial(() => writeHandoff(\$, 'command'))/writeHandoff(\$, 'command')/" 'serial: a second write waits for the first' register.tsx "$W" ;;
-  cg-handoff-doc) D=doc.accept.test.ts
-    m 's/BUDGET = 9000/BUDGET = 90000/' 'fitBudget keeps the JSON within BUDGET and Goal and Next step whole' doc.ts $D
-    m 's/SUMMARY_CAP = 6000/SUMMARY_CAP = 60000/' 'a summary over 6000 characters degrades' doc.ts $D
-    m "s/\['aws-key', \/AKIA\[0-9A-Z\]{16}\/g\], *//" 'scrub redacts every listed secret pattern' doc.ts $D
-    m 's/\[not found in git\]/[nf]/g' 'a cited sha git does not know is flagged, a known one is not' handoff.ts $D
-    m 's/parseSummary(scrub(text))/parseSummary(text)/' 'secrets in the summary reach neither file' handoff.ts $D
-    m 's/JSON.stringify(doc)/JSON.stringify(doc, null, 2)/' 'the written JSON is minified, valid and within budget' handoff.ts $D ;;
+  cg-handoff-doc) D="doc.accept.test.ts doc-fix1.accept.test.ts"
+    m 's/BUDGET = 9000/BUDGET = 90000/' 'fitBudget keeps the JSON within BUDGET and Goal and Next step whole' doc.ts "$D"
+    m 's/SUMMARY_CAP = 6000/SUMMARY_CAP = 60000/' 'a summary over 6000 characters degrades' doc.ts "$D"
+    m "s/\['aws-key', \/AKIA\[0-9A-Z\]{16}\/g\], *//" 'scrub redacts every listed secret pattern' doc.ts "$D"
+    m "s/NOT_FOUND = ' \[not found in git\]'/NOT_FOUND = ' [nf]'/" 'a cited sha git does not know is flagged, a known one is not' doc.ts "$D"
+    m 's/parseSummary(scrub(text))/parseSummary(text)/' 'secrets in the summary reach neither file' handoff.ts "$D"
+    m 's/JSON.stringify(doc)/JSON.stringify(doc, null, 2)/' 'the written JSON is minified, valid and within budget' handoff.ts "$D"
+    m 's/=> `unknown (${reason})`/=> `none`/' 'a failed git status is unknown, not none' doc.ts "$D"
+    m "/\['url-credentials',/d" 'scrub removes the reviewed secret shapes and keeps the text around them' doc.ts "$D"
+    m "s/if (typeof v === 'string') return scrub(v)/if (typeof v === 'string') return v/" 'facts are scrubbed too' doc.ts "$D"
+    m 's/GOAL_CAP = 600/GOAL_CAP = 6000/' 'Goal over 600 and Next step over 1500 are truncated with a warning' doc.ts "$D"
+    m 's/UNITS_SHOWN = 10/UNITS_SHOWN = 100/' 'the worst case stays within 9000 characters and the facts within 3200' doc.ts "$D"
+    m "s/(f === '' || p > f)/true/" 'a newer .fail beats an older .pass, and a newer .pass beats an older .fail' doc.ts "$D" ;;
   cg-button) B=button.accept.test.tsx
     m 's/busy = true/busy = false/' 'a second press while busy toasts and does not write twice' press.ts $B
     m "s#'/clear'#'/nope'#" 'a clear that throws falls back to filling /clear' press.ts $B

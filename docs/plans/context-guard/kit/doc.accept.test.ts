@@ -119,6 +119,6 @@ describe('accept', () => {
       [`${CWD}/docs/plans/p/contracts/u1.md`]: 'Unit: u1', [`${CWD}/docs/plans/p/contracts/u2.md`]: 'Unit: u2', [`${CWD}/docs/plans/p/contracts/u2-fix1.md`]: 'Unit: u2',
       [`${CWD}/.claude/reviewed/u1.pass`]: `PASS u1 2026-11-23T00:00:00Z commit: ${KNOWN}def criteria: x\n`,
     })
-    expect(json(s).facts.plan).toEqual({ path: 'docs/plans/p', unit: 'u2', units: [['u1', 'PASS', KNOWN], ['u2', 'open', '']] })
+    expect(json(s).facts.plan).toMatchObject({ path: 'docs/plans/p', unit: 'u2', units: [['u1', 'PASS', KNOWN], ['u2', 'open', '']], counts: { PASS: 1, FAIL: 0, open: 1 }, hidden: 0 })
   })
 })

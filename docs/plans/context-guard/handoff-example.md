@@ -11,7 +11,7 @@ and `handoff-<gen>.md` (the same object rendered for a person). The md is shown 
 # Session handoff 20261123T171502Z-k3v9qa
 
 Session handoff from 2026-11-23T17:15:02Z (button). FACTS were collected by code from git and .claude at write
-time and are reliable. SUMMARY is the previous model's account: treat it as a lead, and check a claim (git log,
+time and are reliable; one that could not be read says unknown (reason). SUMMARY is the previous model's account: treat it as a lead, and check a claim (git log,
 the file, the test) before acting on it. Start with Next step.
 
 ## Summary (previous model)
@@ -61,9 +61,10 @@ dispatch cg-handoff-doc.
 - Uncommitted: none. Diff vs HEAD: none.
 - Recent commits: f0cf4d46 feat(context-guard): handoff writer ...; 6b80f86f docs(context-guard): cg-writer, cg-button ...;
   9828264a docs(context-guard): S2 fork gate proceed ...; 874948d4 ...; b1771605 feat(context-guard): harden ...
-- Active plan: docs/plans/context-guard (unit cg-writer). Units: cg-hint-off PASS dda9c86a; cg-scaffold PASS ec4ee3fe;
+- Active plan: docs/plans/context-guard (unit cg-writer). Units (4 PASS, 0 FAIL, 3 open): cg-hint-off PASS dda9c86a; cg-scaffold PASS ec4ee3fe;
   cg-consume PASS 4ee4c05b; cg-consume-harden PASS b1771605; cg-writer open; cg-handoff-doc open; cg-button open.
-- Pending review: 1 (.pending-review.a574656b6cb9185e4). WIP sentinels: 39.
+- Pending review: 1. WIP sentinels: 39.
+- Unreadable: none.
 - Warnings: none.
 ```
 
@@ -78,7 +79,7 @@ dispatch cg-handoff-doc.
   "project": "/home/sebas/AntiSlop",
   "degraded": false,
   "reason": "",
-  "readFirst": "Session handoff from 2026-11-23T17:15:02Z (button). FACTS were collected by code from git and .claude at write time and are reliable. SUMMARY is the previous model's account: treat it as a lead, and check a claim (git log, the file, the test) before acting on it. Start with Next step.",
+  "readFirst": "Session handoff from 2026-11-23T17:15:02Z (button). FACTS were collected by code from git and .claude at write time and are reliable; one that could not be read says unknown (reason). SUMMARY is the previous model's account: treat it as a lead, and check a claim (git log, the file, the test) before acting on it. Start with Next step.",
   "summary": {
     "Goal": "Ship the context-guard plugin's single \"New session with handoff\" button ...",
     "Next step": "Dispatch the cg-writer fix (docs/plans/context-guard/contracts/cg-writer-fix1.md, base f0cf4d46); ...",
@@ -98,9 +99,10 @@ dispatch cg-handoff-doc.
     "dirty": [],
     "diffStat": "",
     "recentCommits": ["f0cf4d46 feat(context-guard): ...", "6b80f86f docs(context-guard): ...", "9828264a ...", "874948d4 ...", "b1771605 ..."],
-    "plan": { "path": "docs/plans/context-guard", "unit": "cg-writer", "units": [["cg-hint-off", "PASS", "dda9c86a"], ["cg-writer", "open", ""]] },
+    "plan": { "path": "docs/plans/context-guard", "unit": "cg-writer", "counts": { "PASS": 4, "FAIL": 0, "open": 3 }, "units": [["cg-hint-off", "PASS", "dda9c86a"], ["cg-writer", "open", ""]], "hidden": 0 },
     "pendingReview": 1,
-    "wip": 39
+    "wip": 39,
+    "unreadable": []
   },
   "warnings": []
 }
@@ -152,7 +154,11 @@ Rules:
 
 ## Rules the writer enforces (code, not the model)
 
-- **Validation.** Over 6,000 characters (`SUMMARY_CAP`, half again the prompt's 4,000) or any of the nine headings
+- **Unreadable facts.** A fact the code could not read (a git command that failed, an `fs.list` that threw) is
+  written as `unknown (<reason>)`, e.g. `unknown (git exit 128)`, never as `none` or `0`, and is named under
+  `facts.unreadable` (md: `- Unreadable: dirty (git exit 128)`). The rest of the document is still written.
+- **Validation.** Goal is cut at 600 characters and Next step at 1,500, each with ` [truncated]` and a warning;
+  the rest of the summary is kept. Over 6,000 characters (`SUMMARY_CAP`, half again the prompt's 4,000) or any of the nine headings
   missing: the summary is dropped and the handoff is degraded with `summary-over-cap` or
   `summary-missing-headings: <names>`. Rejecting rather than trimming keeps a rambling or malformed summary out
   of the next session; the facts still arrive.
@@ -161,12 +167,17 @@ Rules:
   sees both the claim and the doubt.
 - **Secrets.** Before parsing, the summary (and the facts) pass through `scrub`: private-key blocks, `sk-ant-…`,
   `sk-…`, `gh[pousr]_…`, `github_pat_…`, `AKIA…`, `xox[baprs]-…`, JWTs, and `password|passwd|secret|token|api_key`
-  followed by `:` or `=` (value replaced). Each becomes `[redacted:<kind>]`. The test proves these patterns are
-  removed from both files; it does not prove the absence of a secret in another shape.
+  as a name or part of one (`DB_PASSWORD=`, `client_secret:`, `access_token=`, `OPENAI_API_KEY=`, JSON
+  `"password": "…"`), quoted or not, `sk-proj-…`, `Authorization: Bearer …`, and `scheme://user:pass@` URL
+  credentials. Each becomes `[redacted:<kind>]`. The scrub runs on the facts too (commit subjects, status lines).
+  The tests prove these shapes are removed from both files; they do not prove that no secret of another shape exists.
 - **Budget.** The injected text must stay under 10,000 characters: Claude Code 2.1.330 saves any hook
   `additionalContext` longer than that to a file and shows the model a preview (`gPe=1e4` in the binary's hook
   output path). The JSON is minified and kept within 9,000 characters (`BUDGET`), leaving room for the
-  `context-guard handoff (generation …):` header. Trimmed first, each step only while still over: recent commits
+  `context-guard handoff (generation …):` header (measured: a 9,000-character JSON injects 9,059 characters).
+  The facts are bounded to 3,200 characters: each string at most 80, commits this session 8, dirty files 10, recent
+  commits 5, plan units listed in full up to 12, otherwise the counts plus at most 10 not-passed units and `hidden`.
+  Trimmed first, each step only while still over: recent commits
   to 5, dirty files to 15, recent commits to 3, dirty files to 5, commits this session to 10 (each with
   `(+N more)`), then summary sections from the last (Files in play) back to Done, each cut with ` [trimmed]`.
   Goal and Next step are never cut. Every cut adds a `trimmed …` warning.

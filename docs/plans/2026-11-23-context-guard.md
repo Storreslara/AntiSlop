@@ -98,6 +98,15 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
      constraints and tried-and-rejected items that compaction guidance says to keep (Anthropic, "Effective context
      engineering for AI agents"; Cognition, "Don't build multi-agents": record decisions, not only events).
    - From the `handoff` skill: reference artifacts by path or sha instead of copying them, and redact secrets.
+   - Revised 2026-11-23 after the cg-handoff-doc FAIL (2026-11-23T18:09:58Z; fix contract `cg-handoff-doc-fix1.md`):
+     a fact that cannot be read is `unknown (<reason>)` and listed under `facts.unreadable`, never `none`/`0`; the
+     scrub covers names containing password/secret/token/api_key (`DB_PASSWORD=`, `client_secret:`, JSON keys),
+     `sk-proj-`, Bearer tokens and URL credentials, and runs on the facts too; Goal and Next step have hard caps
+     (600 and 1,500, owner: truncate with a warning, keep both); facts are bounded to 3,200 chars (strings 80, units
+     in full up to 12, else counts plus 10 not-passed); the newer of a unit's `.pass`/`.fail` headers wins. Worst
+     case (all caps, 60 units, 20 unknown shas, long commits and dirty files) is tested within 9,000; the PASSed
+     consumer adds 59-61 chars of framing (`kit/framing.sh`: 9,000 → 9,061), so the injection stays under 10,000.
+     Kit mutations now target `doc.ts`, where each check lives.
    - Validation in code: summary over 6,000 chars or missing a heading → degraded with the reason; every cited sha
      checked with `git cat-file -e`, unknown ones marked `[not found in git]`; secrets scrubbed (pattern list in the
      example); minified JSON within 9,000 chars, trimmed in a fixed order, Goal and Next step never cut. The budget
@@ -125,8 +134,10 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 
 Contracts: `docs/plans/context-guard/contracts/<id>.md` for each live unit, plus `cg-scaffold-fix1.md` and
 `cg-writer-fix1.md`. Status 2026-11-23: cg-hint-off, cg-scaffold, cg-consume, cg-consume-harden PASS; cg-writer PASS
-at fada4b90 (after fix1); cg-handoff-doc builds on fada4b90 but is NOT dispatched until the owner confirms
-`docs/plans/context-guard/handoff-example.md` as the target; cg-button follows it. `kit/mutate.sh` now ends in
+at fada4b90 (after fix1); the owner approved `handoff-example.md`; cg-handoff-doc FAILed at a1c62653
+(2026-11-23T18:09:58Z) and `cg-handoff-doc-fix1.md` is to dispatch (sonnet); cg-button follows it. The example's
+fix-driven edits: readFirst names the `unknown (reason)` form; the md gains `- Unreadable: none.` and unit counts;
+the JSON plan gains `counts` and `hidden`, facts gain `unreadable`; the pending-review line shows the count only. `kit/mutate.sh` now ends in
 `exit 0` (cg-writer PASS note: it leaked the last `m … && echo` status, exit 1 with every mutant caught). cg-handoff-doc edits `handoff.ts` too, so it is
 dispatched only after cg-writer-fix1 PASSes, on that final commit; its criteria assume the caller-side `serial`, the
 `no project directory` guard and the `/handoff` texts. It retires two writer acceptance tests (free-form summary, `git`

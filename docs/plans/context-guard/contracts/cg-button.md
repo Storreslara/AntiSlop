@@ -23,7 +23,7 @@ Plan `2026-11-23-context-guard` G1, D6 (owner 2026-11-23: one button only). Sati
 ## Acceptance criteria
 1. run: `bash docs/plans/context-guard/kit/accept.sh cg-button`
    exit: 0
-   stdout: `29` then `0`
+   stdout: `37` then `0`
 2. run: `bash docs/plans/context-guard/kit/mutate.sh cg-button`
    exit: 0
    stdout: empty
