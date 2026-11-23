@@ -90,12 +90,24 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 | cg-scaffold | manifest, hooks.json, stub module, README, CHANGELOG, validate.sh wiring | cg-hint-off |
 | cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold |
 | cg-consume-harden | ignore symlinks in the store; user-visible `systemMessage` on a partial move | cg-consume |
-| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, key), `writer.test.ts` | cg-consume-harden, S2 (fork) |
-| cg-button | band, `press1`/`press2`, `/handoff` command, `band.test.tsx` | cg-writer, S2 (command.run, isWorking) |
-| cg-threshold | `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button, S2 (measure) |
+| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, `keyOf`), the `/handoff [disarm]` command, `writer.test.ts` | cg-consume-harden; S2 all proceed |
+| cg-button | band, `hooks/press.ts` (`pressHandoff`/`pressFresh`), `band.test.tsx` | cg-writer |
+| cg-threshold | `hooks/threshold.ts`, `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button |
 
-Contracts now: `docs/plans/context-guard/contracts/cg-hint-off.md`, `docs/plans/context-guard/contracts/cg-scaffold.md`, `docs/plans/context-guard/contracts/cg-consume.md`.
-cg-writer, cg-button and cg-threshold are written after S2 is recorded, because their API calls depend on it.
+Contracts: every unit above has `docs/plans/context-guard/contracts/<id>.md` (plus `cg-scaffold-fix1.md`). Status
+2026-11-23: cg-hint-off, cg-scaffold, cg-consume PASS; cg-consume-harden, cg-writer, cg-button, cg-threshold to dispatch.
+S2 gates are all `proceed` (fork 1569 ms with content; `nothing-to-fork` on an empty session is a normal degraded case).
+Order is strictly serial: cg-button imports `serial`, `writeHandoff`, `disarm` from cg-writer's `handoff.ts`, and
+cg-threshold needs both plus cg-button's `isWorking`; all three edit `register.tsx`. None can run alone.
+**Acceptance kit (spec-master, `docs/plans/context-guard/kit/`).** The test kit only lets `$` reach plugin code through
+events, so each unit's interface is a committed acceptance test (`writer.accept.test.ts`, `button.accept.test.tsx`,
+`threshold.accept.test.ts`) that criteria copy into a temp copy of `context-guard/tests/`; `manual-check.sh` checks
+MANUAL-ACCEPTANCE.md. All three ran green against a scratchpad prototype, and every mutation line was seen to fail it.
+Kit facts found on the way: a stand-in for a call answers `{ value }` (or `{ deny }`), `prompt.fill` answers
+`{ isFilled }`, `session.measure` answers the event; `$.ui.toast(text)` takes a string; `$.process.run(argv, init)` is
+positional and answers `{ exitCode, stdout, stderr }`; `$.ui.press` resolves after `onPress`; `$` may be passed only to
+top-level functions. Not proven live (MANUAL-ACCEPTANCE): `process.run`, `fs.write` creating parents (the writer runs
+`mkdir -p` first), `session.cwd`, clicking, the `systemMessage` notice.
 
 cg-scaffold contract defect (2026-11-23, pre-review, no `.fail`): criterion 5 grepped `tests/validate.sh` stdout, which is
 quiet by default (`Counts:` and `Full log:` only). `docs/plans/context-guard/contracts/cg-scaffold-fix1.md` reruns it with
@@ -133,7 +145,7 @@ in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume (PASS 4ee4c05b). W2b: cg-consume-harden. W3: cg-writer. W4: cg-button. W5: cg-threshold.
+- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume (PASS 4ee4c05b). W2b: cg-consume-harden. W3: cg-writer. W4: cg-button. W5: cg-threshold. (W2b onward not yet dispatched.)
 
 ## Open Questions
 
