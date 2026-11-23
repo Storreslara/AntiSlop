@@ -5,7 +5,7 @@ import { REAL_MARKERS } from './markers.fixture'
 
 const CWD = '/work/p'
 const SESSION = { surface: 'terminal', isInteractive: true, cwd: CWD } as any
-const RUN = { command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
+const RUN = { command: 'cg-handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
 const NINE = ['Goal', 'Done', 'In progress', 'Next step', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 const FULL = NINE.map(h => `## ${h}\nnone`).join('\n\n')
 const SPEC = `${CWD}/.claude/active-spec`

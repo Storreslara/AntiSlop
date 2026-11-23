@@ -37,6 +37,10 @@ case "$1" in
     m 's/^const realTs = .*$/const realTs = (t: string): boolean => true/' 'impossible timestamps are not headers' doc.ts "$D"
     m 's/^export const commitOf = .*$/export const commitOf = (first: string): string => (first.match(\/ commit: ([0-9a-f]{7,40})\/)?.[1] ?? "").slice(0, 7)/' 'the commit is the field right after the timestamp, nowhere else' doc.ts "$D"
     m 's/^export const countKey = .*$/export const countKey = (s: string): string => s/' 'real markers: a .pass naming the FAIL it fixed is PASS; a newer FAIL it does not name is conflicting' doc.ts "$D" ;;
+  cg-command-name) D="register.accept.test.tsx"
+    m 's/if (!registered) return next(e)/if (false) return next(e)/' 'a refused /cg-handoff is left to whoever holds the name' register.tsx "$D"
+    m "s/export const COMMAND = 'cg-handoff'/export const COMMAND = 'handoff'/" 'the handoff skill (/handoff) is never answered by context-guard' register.tsx "$D"
+    m 's/await registerCommand(\$)/await $.command.register({ name: COMMAND, description: "x" })/' 'a refused registration still draws the button, runs noteStart and toasts one line' register.tsx "$D" ;;
   cg-button) B=button.accept.test.tsx
     m 's/busy = true/busy = false/' 'a second press while busy toasts and does not write twice' press.ts $B
     m "s#'/clear'#'/nope'#" 'a clear that throws falls back to filling /clear' press.ts $B

@@ -1,0 +1,45 @@
+# context-guard plan appendix
+
+Moved out of `docs/plans/2026-11-23-context-guard.md` on 2026-11-23 to keep the plan under its size cap.
+
+## Loose-parse audit (cg-handoff-doc fix2, 2026-11-23)
+
+Loose-parse audit of the unit (same defect class, found twice):
+- Marker headers: wrong unit status. **Fixed in fix2.**
+- `.pass` commit taken from anywhere in the file: a v2 marker (no `commit:` on line 1) could show a body sha as the
+  unit's commit. **Fixed in fix2** (line 1 only).
+- `active-spec` read with `plan=(\S+)` anywhere: a malformed or hostile pointer (`plan=../../etc`) became the active
+  plan, and the pointer's session was dropped. **Fixed in fix2** (one-line grammar, path under `docs/plans/`,
+  `plan.session` kept so the reader can see whose pointer it is). Follow-up, low: compare it with `$.session.id()`
+  once a live run shows the two ids are the same kind.
+- Contract ids from file names (`*.md` minus `-fix<N>`): a stray non-contract `.md` in `contracts/` becomes a unit.
+  Follow-up, low (the folder holds only contracts by convention; reading each `Unit:` line would cost one read per unit).
+- Sha detector `\b[0-9a-f]{7,40}\b` minus all-digit: hex-looking words (`defaced`, `deadbeef`) are checked and
+  flagged `[not found in git]`; only noise, never a wrong state. Only the first 20 are checked. Follow-up, low.
+- Scrub `ASSIGNMENT`: names containing `token` also redact harmless values (`max_tokens: 4000`): a lost detail, not a
+  wrong fact. Follow-up, low.
+- `parseSummary`: a repeated heading keeps only the last body, and `## ` inside a fenced block splits a section; the
+  next session could miss part of a section. Follow-up, medium: treat a repeated heading as
+  `summary-duplicate-headings` (degrade).
+- Git output: `rev-parse --abbrev-ref` on a detached HEAD prints `HEAD` (true); `start..HEAD` after a rebase lists
+  rewritten commits (true for the new history). Status lines and log lines are split on newlines only. No wrong fact found.
+- Pending-review and WIP counts use the `.pending-review.` / `wip-handoff.` prefixes, which do not match
+  `.pending-review-cleared.*`. No wrong fact found.
+
+## cg-consume PASS notes
+
+cg-consume PASS notes (`.claude/reviewed/cg-consume.pass`, 2026-11-23). Hardened by cg-consume-harden (owner): symlinks
+in the store, and the silent drop on a partial move (now a `systemMessage`, the hook schema's user-visible field; verified
+in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
+- cg-consume criterion 2's mutation line is wrong: with `: > armed` removed it prints `1`, not `2` (the JSON already
+  moved, so `[ -s "$json" ]` exits). Fix that line to "→ criterion 1's armed bytes `3`" if the contract is reused.
+- No test covers the generation-name guard (`../x`, `a/b`, `$(id)` all load nothing; deleting the guard passes every check).
+- `tr -d '[:space:]'` strips inner spaces (`g 1` loads `g1`); harmless, only well-formed names in the store match.
+- A missing store prints a bash redirection error on stderr (exit still 0).
+- An unlistable (mode 300) `.claude/handoff/consumed/` hides Job 9's archive from the glob: 2 loads in a contrived setup.
+- An empty typed `next.md` plus an armed generation gives 0 loads (`-e` yields, Job 9 skips empty text); `-s` would fix.
+- `stat -c` is GNU-only; under BSD the hook yields whenever any consumed file exists (no double load, a dropped handoff).
+- The fixture and tests leave their mktemp dirs under /tmp.
+- Fixtures: `consume-fixture.sh` gained a `CG_HOOK` override (default unchanged) so tests can run a mutated copy;
+  `hf.sh` adds outside files and an md-only failing `mv` shim for cg-consume-harden.
+

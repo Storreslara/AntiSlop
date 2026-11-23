@@ -5,7 +5,7 @@ import { STATUS_MARKERS } from './markers-status.fixture'
 
 const CWD = '/work/p'
 const SESSION = { surface: 'terminal', isInteractive: true, cwd: CWD } as any
-const RUN = { command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
+const RUN = { command: 'cg-handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
 const FULL = ['Goal', 'Done', 'In progress', 'Next step', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play'].map(h => `## ${h}\nnone`).join('\n\n')
 const R = `${CWD}/.claude/reviewed`, C = `${CWD}/docs/plans/p/contracts`
 const CONF = (id: string) => `conflicting (PASS and FAIL markers disagree; see .claude/reviewed/${id}.*)`

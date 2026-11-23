@@ -7,7 +7,7 @@ import { BUDGET, HEADINGS, PROMPT, fitBudget, parseSummary, scrub } from '../hoo
 const CWD = '/work/p'
 const ST = '/home/u/.claude/handoffs/-work-p'
 const SESSION = { surface: 'terminal', isInteractive: true, cwd: CWD } as any
-const RUN = { command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
+const RUN = { command: 'cg-handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
 const NINE = ['Goal', 'Done', 'In progress', 'Next step', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 const full = (over: Record<string, string> = {}) => NINE.map(h => `## ${h}\n${over[h] ?? `${h.toUpperCase().replace(/ /g, '-')}-7`}`).join('\n\n')
 const KNOWN = 'abc1234'

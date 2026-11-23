@@ -5,7 +5,7 @@ import { scrub } from '../hooks/doc'
 
 const CWD = '/work/p'
 const SESSION = { surface: 'terminal', isInteractive: true, cwd: CWD } as any
-const RUN = { command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
+const RUN = { command: 'cg-handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
 const NINE = ['Goal', 'Done', 'In progress', 'Next step', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 const full = (over: Record<string, string> = {}) => NINE.map(h => `## ${h}\n${over[h] ?? 'none'}`).join('\n\n')
 type O = { gitExit?: Record<string, number>; listThrows?: boolean; files?: Record<string, string>; log?: string; status?: string }

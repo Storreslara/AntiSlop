@@ -6,7 +6,7 @@ import { keyOf } from '../hooks/handoff'
 const CWD = '/work/p'
 const ST = '/home/u/.claude/handoffs/-work-p'
 const SESSION = { surface: 'terminal', isInteractive: true, cwd: CWD } as any
-const run = (args = '') => ({ command: 'handoff', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } }) as any
+const run = (args = '') => ({ command: 'cg-handoff', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } }) as any
 
 type W = { ops: string[]; files: Map<string, string>; failWrite?: RegExp; nextMd?: boolean; forks: number; maxForks: number }
 function world(on: any, fork: () => any, w: Partial<W> = {}): W {

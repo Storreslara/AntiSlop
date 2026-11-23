@@ -164,20 +164,7 @@ quiet by default (`Counts:` and `Full log:` only). `docs/plans/context-guard/con
 contracts: a criterion that reads validate.sh output sets `ANTISLOP_VALIDATE_VERBOSE=1`; one that needs only the exit
 code may stay quiet; every full run carries the 600000 ms timeout (a run takes about 4 minutes).
 
-cg-consume PASS notes (`.claude/reviewed/cg-consume.pass`, 2026-11-23). Hardened by cg-consume-harden (owner): symlinks
-in the store, and the silent drop on a partial move (now a `systemMessage`, the hook schema's user-visible field; verified
-in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
-- cg-consume criterion 2's mutation line is wrong: with `: > armed` removed it prints `1`, not `2` (the JSON already
-  moved, so `[ -s "$json" ]` exits). Fix that line to "→ criterion 1's armed bytes `3`" if the contract is reused.
-- No test covers the generation-name guard (`../x`, `a/b`, `$(id)` all load nothing; deleting the guard passes every check).
-- `tr -d '[:space:]'` strips inner spaces (`g 1` loads `g1`); harmless, only well-formed names in the store match.
-- A missing store prints a bash redirection error on stderr (exit still 0).
-- An unlistable (mode 300) `.claude/handoff/consumed/` hides Job 9's archive from the glob: 2 loads in a contrived setup.
-- An empty typed `next.md` plus an armed generation gives 0 loads (`-e` yields, Job 9 skips empty text); `-s` would fix.
-- `stat -c` is GNU-only; under BSD the hook yields whenever any consumed file exists (no double load, a dropped handoff).
-- The fixture and tests leave their mktemp dirs under /tmp.
-- Fixtures: `consume-fixture.sh` gained a `CG_HOOK` override (default unchanged) so tests can run a mutated copy;
-  `hf.sh` adds outside files and an md-only failing `mv` shim for cg-consume-harden.
+cg-consume PASS notes: `docs/plans/context-guard/appendix.md`.
 
 cg-handoff-doc FAIL 2 (2026-11-23T18:44:50Z, 1362f207): marker headers were read from any `PASS `/`FAIL ` line, so
 review bodies (`FAIL — unit 128.`) set the verdict. Fix `cg-handoff-doc-fix2.md` (writer tier opus) fixes the grammar:
@@ -204,27 +191,20 @@ drops a FAIL header (0 real cases), the non-array `boundPlan` branch leaves `ses
 id-prefix anchoring, a missing `active-spec`, and the unknown count. Kit edits for this unit (`doc-status.accept.test.ts`,
 `markers-status.fixture.ts`, two renamed expectations in `doc-fix1`/`doc-fix2`, runner entries) were done
 2026-11-23 before any cg-doc-status writer ran; order is cg-doc-status, then cg-button.
-Loose-parse audit of the unit (same defect class, found twice):
-- Marker headers: wrong unit status. **Fixed in fix2.**
-- `.pass` commit taken from anywhere in the file: a v2 marker (no `commit:` on line 1) could show a body sha as the
-  unit's commit. **Fixed in fix2** (line 1 only).
-- `active-spec` read with `plan=(\S+)` anywhere: a malformed or hostile pointer (`plan=../../etc`) became the active
-  plan, and the pointer's session was dropped. **Fixed in fix2** (one-line grammar, path under `docs/plans/`,
-  `plan.session` kept so the reader can see whose pointer it is). Follow-up, low: compare it with `$.session.id()`
-  once a live run shows the two ids are the same kind.
-- Contract ids from file names (`*.md` minus `-fix<N>`): a stray non-contract `.md` in `contracts/` becomes a unit.
-  Follow-up, low (the folder holds only contracts by convention; reading each `Unit:` line would cost one read per unit).
-- Sha detector `\b[0-9a-f]{7,40}\b` minus all-digit: hex-looking words (`defaced`, `deadbeef`) are checked and
-  flagged `[not found in git]`; only noise, never a wrong state. Only the first 20 are checked. Follow-up, low.
-- Scrub `ASSIGNMENT`: names containing `token` also redact harmless values (`max_tokens: 4000`): a lost detail, not a
-  wrong fact. Follow-up, low.
-- `parseSummary`: a repeated heading keeps only the last body, and `## ` inside a fenced block splits a section; the
-  next session could miss part of a section. Follow-up, medium: treat a repeated heading as
-  `summary-duplicate-headings` (degrade).
-- Git output: `rev-parse --abbrev-ref` on a detached HEAD prints `HEAD` (true); `start..HEAD` after a rebase lists
-  rewritten commits (true for the new history). Status lines and log lines are split on newlines only. No wrong fact found.
-- Pending-review and WIP counts use the `.pending-review.` / `wip-handoff.` prefixes, which do not match
-  `.pending-review-cleared.*`. No wrong fact found.
+All eight units PASSed (cg-button 05837b9f). Live on 2.1.331 the button draws, but `$.command.register` refused
+`/handoff`: the host refuses a name any command or skill already holds (`refused: it is the <kind> /<name>`; also
+`refused: the plugin <p> registered it already`), and the `handoff` skill holds it. Worse, the plugin's
+`on('command.run', { command: 'handoff' })` then answered the skill's `/handoff` itself. The existing try/catch kept
+`noteStart` and the button alive. Unit **cg-command-name** renames the command to `/cg-handoff` (no command or skill of
+that name here), answers it only when its own registration succeeded, and toasts one line on a refusal. Every name the
+plugin claims: command `cg-handoff` (was `handoff`), its `command.run` hook, the band Button key `handoff` (local to the
+plugin's band), hotkey `1` (band hotkeys work from an empty prompt; antislop draws no band, so only another plugin's
+band using `1` could clash: a follow-up to check live). The PASSed cg-writer and cg-button contracts still say
+`/handoff`; read them as `/cg-handoff`. For the scribe (not edited here): `CONTEXT.md:617` names "the `/handoff`
+command", and `context-guard/CHANGELOG.md:8` (history) names `/handoff [disarm]`. Kit edits for this unit (all
+`RUN` objects now `cg-handoff`, new `register.accept.test.tsx`, runner entries) are done 2026-11-23; the older units'
+`accept.sh` counts no longer hold on pre-rename code, as expected.
+Loose-parse audit of the unit: `docs/plans/context-guard/appendix.md`.
 
 ## Owner actions
 
@@ -241,7 +221,7 @@ Loose-parse audit of the unit (same defect class, found twice):
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc (PASS). W4b: cg-doc-status. W5: cg-button.
+- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc (PASS). W4b: cg-doc-status. W5: cg-button (all PASS). W6: cg-command-name.
 
 ## Open Questions
 

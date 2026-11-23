@@ -6,6 +6,7 @@ case "$1" in
   cg-writer) files="writer.accept.test.ts writer-fix1.accept.test.ts" ;;
   cg-handoff-doc) files="doc.accept.test.ts doc-fix1.accept.test.ts doc-fix2.accept.test.ts markers.fixture.ts writer.accept.test.ts writer-fix1.accept.test.ts" ;;
   cg-doc-status) files="doc.accept.test.ts doc-fix1.accept.test.ts doc-fix2.accept.test.ts markers.fixture.ts doc-status.accept.test.ts markers-status.fixture.ts writer.accept.test.ts writer-fix1.accept.test.ts" ;;
+  cg-command-name) files="doc.accept.test.ts doc-fix1.accept.test.ts doc-fix2.accept.test.ts markers.fixture.ts doc-status.accept.test.ts markers-status.fixture.ts writer.accept.test.ts writer-fix1.accept.test.ts button.accept.test.tsx register.accept.test.tsx" ;;
   cg-button) files="doc.accept.test.ts doc-fix1.accept.test.ts doc-fix2.accept.test.ts markers.fixture.ts doc-status.accept.test.ts markers-status.fixture.ts writer.accept.test.ts writer-fix1.accept.test.ts button.accept.test.tsx" ;;
   *) echo "unknown unit $1"; exit 2 ;;
 esac

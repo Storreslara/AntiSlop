@@ -3,7 +3,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { serial } from '../hooks/handoff'
 
-const RUN = { command: 'handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
+const RUN = { command: 'cg-handoff', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 180 } } as any
 function world(on: any, startCwd: string, sessionCwd: string | undefined) {
   const writes: string[] = []
   on('session.start', ($: any, e: any) => ({ cwd: e.cwd }))
