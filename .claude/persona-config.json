@@ -129,5 +129,8 @@
   },
   "humanReviewMode": "off",
   "defaultImplementerModel": "haiku",
-  "knowledgeWrites": "apply"
+  "knowledgeWrites": "apply",
+  "statusline": {
+    "handoffKey": ""
+  }
 }
