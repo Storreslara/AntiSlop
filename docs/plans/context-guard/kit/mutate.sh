@@ -21,7 +21,14 @@ case "$1" in
     m "s/if (typeof v === 'string') return scrub(v)/if (typeof v === 'string') return v/" 'facts are scrubbed too' doc.ts "$D"
     m 's/GOAL_CAP = 600/GOAL_CAP = 6000/' 'Goal over 600 and Next step over 1500 are truncated with a warning' doc.ts "$D"
     m 's/UNITS_SHOWN = 10/UNITS_SHOWN = 100/' 'the worst case stays within 9000 characters and the facts within 3200' doc.ts "$D"
-    m "s/(f === '' || p > f)/true/" 'a newer .fail beats an older .pass, and a newer .pass beats an older .fail' doc.ts "$D" ;;
+    m "s/^export const passWins = .*$/export const passWins = (p: string, f: string): boolean => p !== ''/" 'a newer .fail beats an older .pass, and a newer .pass beats an older .fail' doc.ts "$D" ;;
+  cg-handoff-doc-fix2) D="doc-fix2.accept.test.ts markers.fixture.ts"
+    m 's/^const failRe = .*$/const failRe = (id: string): RegExp => \/^FAIL +\\S+ +(\\S+)\/gm/' 'real markers: a .fail body line starting with FAIL is not a header' doc.ts "$D"
+    m 's/xs\.sort(.*)\.pop()/xs.pop()/' 'a newer real FAIL header after an older .pass is FAIL; the greatest timestamp wins' doc.ts "$D"
+    m 's/esc(id)/"\\\\S+"/g' 'a header-shaped body line for another id is ignored' doc.ts "$D"
+    m 's/esc(id)/"\\\\S+"/g' 'a .pass whose line 1 is not its header, or names another id, is unknown, not open' doc.ts "$D"
+    m 's/const first = text\.split(.*$/const first = text.split("\\n").find(l => l.startsWith("PASS ")) ?? ""/' 'a .pass whose line 1 is not its header, or names another id, is unknown, not open' doc.ts "$D"
+    m 's/^const POINTER = .*$/const POINTER = \/()plan=(\\S+) unit=(\\S+)\//' 'an active-spec that is not one session= plan= unit= line is unknown, and a valid one keeps its session' doc.ts "$D" ;;
   cg-button) B=button.accept.test.tsx
     m 's/busy = true/busy = false/' 'a second press while busy toasts and does not write twice' press.ts $B
     m "s#'/clear'#'/nope'#" 'a clear that throws falls back to filling /clear' press.ts $B

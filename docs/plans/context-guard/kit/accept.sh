@@ -4,8 +4,8 @@
 K=docs/plans/context-guard/kit; T=$(mktemp -d); cp -r context-guard "$T/cg"
 case "$1" in
   cg-writer) files="writer.accept.test.ts writer-fix1.accept.test.ts" ;;
-  cg-handoff-doc) files="doc.accept.test.ts doc-fix1.accept.test.ts writer.accept.test.ts writer-fix1.accept.test.ts" ;;
-  cg-button) files="doc.accept.test.ts doc-fix1.accept.test.ts writer.accept.test.ts writer-fix1.accept.test.ts button.accept.test.tsx" ;;
+  cg-handoff-doc) files="doc.accept.test.ts doc-fix1.accept.test.ts doc-fix2.accept.test.ts markers.fixture.ts writer.accept.test.ts writer-fix1.accept.test.ts" ;;
+  cg-button) files="doc.accept.test.ts doc-fix1.accept.test.ts doc-fix2.accept.test.ts markers.fixture.ts writer.accept.test.ts writer-fix1.accept.test.ts button.accept.test.tsx" ;;
   *) echo "unknown unit $1"; exit 2 ;;
 esac
 for f in $files; do cp "$K/$f" "$T/cg/tests/"; done

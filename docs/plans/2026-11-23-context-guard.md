@@ -135,7 +135,8 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 Contracts: `docs/plans/context-guard/contracts/<id>.md` for each live unit, plus `cg-scaffold-fix1.md` and
 `cg-writer-fix1.md`. Status 2026-11-23: cg-hint-off, cg-scaffold, cg-consume, cg-consume-harden PASS; cg-writer PASS
 at fada4b90 (after fix1); the owner approved `handoff-example.md`; cg-handoff-doc FAILed at a1c62653
-(2026-11-23T18:09:58Z) and `cg-handoff-doc-fix1.md` is to dispatch (sonnet); cg-button follows it. The example's
+(2026-11-23T18:09:58Z) and again at 1362f207 (18:44:50Z) after fix1; `cg-handoff-doc-fix2.md` is to dispatch on
+opus; cg-button follows it. The example's
 fix-driven edits: readFirst names the `unknown (reason)` form; the md gains `- Unreadable: none.` and unit counts;
 the JSON plan gains `counts` and `hidden`, facts gain `unreadable`; the pending-review line shows the count only. `kit/mutate.sh` now ends in
 `exit 0` (cg-writer PASS note: it leaked the last `m … && echo` status, exit 1 with every mutant caught). cg-handoff-doc edits `handoff.ts` too, so it is
@@ -176,6 +177,33 @@ in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
 - The fixture and tests leave their mktemp dirs under /tmp.
 - Fixtures: `consume-fixture.sh` gained a `CG_HOOK` override (default unchanged) so tests can run a mutated copy;
   `hf.sh` adds outside files and an md-only failing `mv` shim for cg-consume-harden.
+
+cg-handoff-doc FAIL 2 (2026-11-23T18:44:50Z, 1362f207): marker headers were read from any `PASS `/`FAIL ` line, so
+review bodies (`FAIL — unit 128.`) set the verdict. Fix `cg-handoff-doc-fix2.md` (writer tier opus) fixes the grammar:
+`.pass` header is line 1 `^PASS <id> <ISO> …`, `.fail` headers are whole lines `^FAIL <id> <ISO>$`, newest by
+greatest timestamp, no valid header = `unknown (unparseable marker)`. All 825 `.pass` line 1s and 194 `.fail` line 1s in
+this repo's `.claude/reviewed` match it (checked 2026-11-23); `kit/markers.fixture.ts` holds five real excerpts.
+Loose-parse audit of the unit (same defect class, found twice):
+- Marker headers: wrong unit status. **Fixed in fix2.**
+- `.pass` commit taken from anywhere in the file: a v2 marker (no `commit:` on line 1) could show a body sha as the
+  unit's commit. **Fixed in fix2** (line 1 only).
+- `active-spec` read with `plan=(\S+)` anywhere: a malformed or hostile pointer (`plan=../../etc`) became the active
+  plan, and the pointer's session was dropped. **Fixed in fix2** (one-line grammar, path under `docs/plans/`,
+  `plan.session` kept so the reader can see whose pointer it is). Follow-up, low: compare it with `$.session.id()`
+  once a live run shows the two ids are the same kind.
+- Contract ids from file names (`*.md` minus `-fix<N>`): a stray non-contract `.md` in `contracts/` becomes a unit.
+  Follow-up, low (the folder holds only contracts by convention; reading each `Unit:` line would cost one read per unit).
+- Sha detector `\b[0-9a-f]{7,40}\b` minus all-digit: hex-looking words (`defaced`, `deadbeef`) are checked and
+  flagged `[not found in git]`; only noise, never a wrong state. Only the first 20 are checked. Follow-up, low.
+- Scrub `ASSIGNMENT`: names containing `token` also redact harmless values (`max_tokens: 4000`): a lost detail, not a
+  wrong fact. Follow-up, low.
+- `parseSummary`: a repeated heading keeps only the last body, and `## ` inside a fenced block splits a section; the
+  next session could miss part of a section. Follow-up, medium: treat a repeated heading as
+  `summary-duplicate-headings` (degrade).
+- Git output: `rev-parse --abbrev-ref` on a detached HEAD prints `HEAD` (true); `start..HEAD` after a rebase lists
+  rewritten commits (true for the new history). Status lines and log lines are split on newlines only. No wrong fact found.
+- Pending-review and WIP counts use the `.pending-review.` / `wip-handoff.` prefixes, which do not match
+  `.pending-review-cleared.*`. No wrong fact found.
 
 ## Owner actions
 
