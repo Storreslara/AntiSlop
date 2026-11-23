@@ -1704,6 +1704,36 @@ else
 fi
 
 echo
+echo "== context-guard: plugin validate, plugin test, shell tests =="
+if command -v claude >/dev/null 2>&1; then
+  if claude plugin validate context-guard >/dev/null 2>&1; then
+    echo "OK   context-guard: plugin validate"
+  else
+    echo "FAIL context-guard: plugin validate"
+    fail=1
+  fi
+  if claude plugin test context-guard >/dev/null 2>&1; then
+    echo "OK   context-guard: plugin test"
+  else
+    echo "FAIL context-guard: plugin test"
+    fail=1
+  fi
+  cg_shell_ok=1
+  for t in context-guard/tests/*.test.sh; do
+    [ -e "$t" ] || continue
+    bash "$t" >/dev/null 2>&1 || cg_shell_ok=0
+  done
+  if [ "$cg_shell_ok" -eq 1 ]; then
+    echo "OK   context-guard: shell tests"
+  else
+    echo "FAIL context-guard: shell tests"
+    fail=1
+  fi
+else
+  echo "SKIP context-guard: no claude binary"
+fi
+
+echo
 if [ "$fail" -eq 0 ]; then
   echo "All checks passed."
 else
