@@ -3,6 +3,17 @@
 Dated log of persona-driven work in this repo. Distinct from the project's
 own `CHANGELOG.md` (which tracks plugin version releases for consumers).
 
+## 2026-11-22 (mod-suite: AntiSlop Mod Suite, complete)
+Plan `docs/plans/2026-11-22-mod-suite.md`, five units, each at reviewer PASS (contracts in `docs/plans/mod-suite/contracts/`): ms-ctxbar `fd125894`, ms-specbar `848f1ccf` (fix1 contract ms-specbar-fix1), ms-install `bd49a786` (code `99df9ce9`, owner settings commit `1b0ec55c`; fix1 contract ms-install-fix1), ms-handoff-cmd `00e1f6af`, ms-handoff-inject `8078842f`. No tracker issue names any of the five units, so none was closed.
+- **What shipped:** a 10-cell context bar on status line line 1 (green, yellow at a per-model token threshold, red at 80% of the window); a blue N/M spec bar from `hooks/scripts/active-spec.sh` for the session that chose a plan; `templates/settings-fragment.json` and `--update` backfill of `statusLine`, never overwriting one; `/antislop:handoff-clear` and the session-start hook that loads `.claude/handoff/next.md` once after `/clear`.
+- **Glossary:** **active spec** and **session handoff** added to `CONTEXT.md`.
+- **Conventions recorded** in `.claude/wiki/conventions.md`: the `|| true` rule for a final `grep -c` that expects 0; self-contained `run:` lines, since `review-precheck.sh` ignores a "Prefix every run with" line; `abtest-arms` fails on uncommitted `hooks/` edits.
+- **Open follow-ups** (from the PASS notes; not blocking):
+  - ms-ctxbar: the plan's Decision 2 fallbacks (`current_usage` when `used_percentage` is null, `model.id` when `display_name` is missing) were not built; the owner accepted that. The red-cap check in criterion 3 is not tested: no test or mutation confirms the cap at `redAtPercent`.
+  - ms-specbar: a unit still counts when its commit later fails review (accepted side effect).
+  - ms-handoff-inject: S0 measured a trivial jq hook, not the real `session-start.sh` (about 0.3 s here); the handoff moves to `consumed/` before output is emitted, so a late output would consume it and load nothing. The consumed archive has one-second file names, so two clears in one second overwrite an archive copy (a loss of the archive only, never a double load). The header still says "Four jobs". Startup-only tests cover `source` values other than clear; the rest were checked by hand.
+  - ms-install: `.claude/reviewed/ms-install.fail` (00:07Z, criterion 2 contract defect) is still on disk beside the later `ms-install.pass` (00:17Z); the fix1 contract superseded it.
+
 ## 2026-11-21 (sp-proofbreadth: wave proof breadth, docs only)
 Unit `sp-proofbreadth`, PASS at `1e7672cb` (baseline `c920d04f`; contracts `docs/plans/swarm-parallel/contracts/sp-proofbreadth.md` and `sp-proofbreadth-fix1.md`; no tracker issue). Lane raised to medium by the owner (the proof decides whether units may run in parallel, so a small lane would skip the reviewer). One FAIL on sonnet, then PASS. This closes the "proof breadth" and "path normalisation" items of the swarm-parallel follow-ups below.
 - **What changed in `bin/wave-proof.sh`:**

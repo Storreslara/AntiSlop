@@ -72,5 +72,18 @@
   or `return 0` before reaching the end of the script, or the script dies silently with no error
   text. This is not a documentation issue — the trap has caught unwary authors before; document
   this in any hook-authoring guide or README for hook developers.
+- **A final `grep -c` that expects 0 needs `|| true`** (ms-install, 2026-11-23,
+  fix contract ms-install-fix1) — `grep -c` exits 1 when it counts 0, so a
+  criterion that wants stdout `0` and exit 0 from one pipeline cannot pass.
+  End that pipeline with `|| true`, as ms-install-fix1 criterion 2 does.
+- **Make each `run:` line self-contained** (ms-ctxbar, 2026-11-22) — the
+  reviewer observed `review-precheck.sh` ignoring a contract's "Prefix every
+  run with" line: the prefix helper was undefined, so criteria 1-4 printed
+  false fails, and they passed once run with the prefix. Put any helper a
+  criterion calls inside that criterion's own `run:` line.
+- **`tests/abtest-arms.test.sh` fails on uncommitted `hooks/` edits**
+  (ms-specbar-fix1, 2026-11-22) — its guard is `git diff --quiet HEAD -- hooks`
+  (line 147). Commit hook edits before running it, as the fix contract's
+  criterion 4 does.
 - See also the [project constitution](../constitution.md) for the
   human-ratified version of several of these rules, with rationale.

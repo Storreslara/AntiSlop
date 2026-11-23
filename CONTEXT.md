@@ -588,6 +588,26 @@ _Avoid_: partial turn, soft cutoff
   it is unrelated to the escalation-ladder "cutoff handoff".
 _Avoid_: checkpoint file
 
+**active spec**:
+(unit ms-specbar, 2026-11-22) — the plan a Claude Code session has chosen to
+  work under, so the status line can show its progress as an N/M spec bar.
+  N counts the spec's units that a commit names, and M is the spec's total. A
+  unit counts once a commit names it, even if review later fails that unit, and
+  a commit that edits only plan documents never counts. Only the session that
+  chose the spec sees its bar.
+_Avoid_: current plan, active plan
+
+**session handoff**:
+(units ms-handoff-cmd and ms-handoff-inject, 2026-11-22) — the note a session
+  leaves for the next one. `/antislop:handoff-clear` writes the work completed,
+  open items, blockers and bugs, and the next step; the user then types
+  `/clear`, and the new session opens with that note loaded once. The note is
+  archived when loaded, so a second clear loads nothing. It is a Claude Code
+  feature. It is distinct from the [[handoff note]] (task-master's resume file)
+  and from the WIP sentinel, which marks work in progress rather than a session
+  boundary.
+_Avoid_: handoff note, resume file
+
 **rubric v2**:
 (unit blc-7, 2026-10-09) — the second scoring table of `bin/contract-score.js`,
   selected with `--rubric=v2`. A lead-programmer contract is scored on rows

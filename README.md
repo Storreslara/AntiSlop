@@ -45,6 +45,9 @@ Requires Claude Code >= 2.1.248, `jq` (every hook needs it), `git`, and `gh`
 if GitHub Issues is your tracker. Node.js runs `bin/cli.js`; `pipx` is only
 for the optional Code Review Graph MCP (`bin/install-deps.sh` installs it).
 
+The status line (`bin/statusline.sh`) and the session handoff (`/antislop:handoff-clear`)
+are Claude Code features; other hosts neither show nor load them.
+
 ```
 /plugin marketplace add Storreslara/AntiSlop
 /plugin install antislop@antislop-marketplace
