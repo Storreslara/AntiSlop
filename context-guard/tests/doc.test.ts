@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { BUDGET, GOAL_CAP, HEADINGS, NEXT_CAP, SUMMARY_CAP, TRUNCATED, boundFacts, capSummary, fitBudget, lastStamp, markShas, parseSummary, passWins, renderMd, scrub, scrubDeep, shaTokens, unknown } from '../hooks/doc'
+import { BUDGET, GOAL_CAP, HEADINGS, NEXT_CAP, SUMMARY_CAP, TRUNCATED, boundFacts, capSummary, fitBudget, latest, markShas, parsePointer, parseSummary, passHeader, passWins, renderMd, scrub, scrubDeep, shaTokens, unitVerdict, unknown } from '../hooks/doc'
 
 const mk = (over: any = {}) => ({
   schema: 'context-guard-handoff/1', gen: 'g1', created: '2026-11-23T17:15:02Z', source: 'button', project: '/p', degraded: false, reason: '',
@@ -33,11 +33,30 @@ describe('doc', () => {
   test('scrubDeep reaches strings in arrays and objects and leaves the rest', () => {
     expect(scrubDeep({ a: ['token=abc', 3], b: { c: null } })).toEqual({ a: ['token=[redacted:assignment]', 3], b: { c: null } })
   })
-  test('unknown, passWins and lastStamp', () => {
+  test('unknown, passWins and latest compare timestamps as dates', () => {
+    const [a, b] = ['2026-01-01T00:00:00Z', '2026-02-01T00:00:00.5Z']
     expect(unknown('git exit 128')).toBe('unknown (git exit 128)')
-    expect([passWins('', ''), passWins('b', ''), passWins('b', 'a'), passWins('a', 'b'), passWins('', 'a')]).toEqual([false, true, true, false, false])
-    expect(lastStamp('FAIL u 2026-01-01T00:00:00Z\nx\n\nFAIL u 2026-02-01T00:00:00Z\n', 'FAIL')).toBe('2026-02-01T00:00:00Z')
-    expect(lastStamp('PASS u 2026-01-01T00:00:00Z commit: a', 'FAIL')).toBe('')
+    expect([passWins('', ''), passWins(b, ''), passWins(b, a), passWins(a, b), passWins('', a)]).toEqual([false, true, true, false, false])
+    expect(latest([b, a])).toBe(b); expect(latest([])).toBe('')
+  })
+  test('passHeader reads line 1 only, anchored on the id', () => {
+    expect(passHeader('u.1', 'PASS u.1 2026-01-01T00:00:00Z commit: abcdef1234 criteria: x\n')).toEqual({ ts: '2026-01-01T00:00:00Z', commit: 'abcdef1' })
+    expect(passHeader('u', 'PASS u 2026-01-01T00:00:00Z criteria: x\nsee commit: 1111111\n')).toEqual({ ts: '2026-01-01T00:00:00Z', commit: '' })
+    expect([passHeader('u', 'note\nPASS u 2026-01-01T00:00:00Z'), passHeader('u.1', 'PASS ux1 2026-01-01T00:00:00Z'), passHeader('u', 'PASS u stands')]).toEqual([null, null, null])
+  })
+  test('unitVerdict ignores body lines starting with FAIL and says unknown for an unparseable marker', () => {
+    const pass = 'PASS u 2026-01-02T00:00:00Z commit: abc1234\n\nPASS stands; FAIL none\n'
+    const fail = 'FAIL u 2026-01-01T00:00:00Z\n\nFAIL — unit u.\nFAIL u 2026-03-01T00:00:00Z quoted\n'
+    expect(unitVerdict('u', pass, fail)).toEqual(['u', 'PASS', 'abc1234'])
+    expect(unitVerdict('u', pass, fail + 'FAIL u 2026-01-03T00:00:00Z\n')).toEqual(['u', 'FAIL', ''])
+    expect(unitVerdict('u', '', '')).toEqual(['u', 'open', ''])
+    expect(unitVerdict('u', '', 'FAIL — unit u.\n')).toEqual(['u', 'unknown (unparseable marker)', ''])
+    expect(unitVerdict('u', 'PASS stands\n', '')).toEqual(['u', 'unknown (unparseable marker)', ''])
+  })
+  test('parsePointer accepts one session= plan= unit= line under docs/plans only', () => {
+    expect(parsePointer('session=s plan=docs/plans/p unit=a\n')).toEqual({ session: 's', path: 'docs/plans/p', unit: 'a' })
+    for (const t of ['plan=docs/plans/p unit=a', 'session=s plan=docs/plans/../x unit=a', 'session=s plan=/etc unit=a', 'session=s plan=docs/plans/p unit=a\nextra'])
+      expect(parsePointer(t)).toBe(null)
   })
   test('capSummary cuts Goal and Next step only, with a warning', () => {
     const w: string[] = []

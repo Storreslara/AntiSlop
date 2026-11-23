@@ -1,5 +1,5 @@
 import type { EngineInterface } from 'claude-code'
-import { NOT_FOUND, PROMPT, SUMMARY_CAP, boundFacts, capSummary, fitBudget, lastStamp, markShas, parseSummary, passWins, readFirst, renderMd, scrub, scrubDeep, shaTokens, unknown } from './doc'
+import { NOT_FOUND, PROMPT, SUMMARY_CAP, boundFacts, capSummary, fitBudget, markShas, parsePointer, parseSummary, readFirst, renderMd, scrub, scrubDeep, shaTokens, unitVerdict, unknown } from './doc'
 
 const TIMEOUT_MS = 90000
 const ARMED = 'armed'
@@ -81,8 +81,7 @@ async function countFiles($: EngineInterface, dir: string, prefix: string): Prom
 async function unitStatus($: EngineInterface, cwd: string, id: string): Promise<string[]> {
   const pass = await readIfExists($, `${cwd}/.claude/reviewed/${id}.pass`)
   const fail = await readIfExists($, `${cwd}/.claude/reviewed/${id}.fail`)
-  if (passWins(lastStamp(pass, 'PASS'), lastStamp(fail, 'FAIL'))) return [id, 'PASS', (pass.match(/commit:\s*([0-9a-f]{7,40})/)?.[1] ?? '').slice(0, 7)]
-  return [id, fail.trim() ? 'FAIL' : 'open', '']
+  return unitVerdict(id, pass, fail)
 }
 
 async function unitList($: EngineInterface, cwd: string, path: string): Promise<string[][]> {
@@ -101,9 +100,13 @@ async function planFacts($: EngineInterface, cwd: string, bad: string[]) {
     bad.push('plan')
     return unknown(why(e))
   }
-  const path = spec.match(/plan=(\S+)/)?.[1]
-  if (!path) return null
-  return { path, unit: spec.match(/unit=(\S+)/)?.[1] ?? '', units: await got(bad, 'plan units', () => unitList($, cwd, path)) }
+  if (!spec.trim()) return null
+  const ptr = parsePointer(spec)
+  if (!ptr) {
+    bad.push('plan')
+    return unknown('unparseable active-spec')
+  }
+  return { ...ptr, units: await got(bad, 'plan units', () => unitList($, cwd, ptr.path)) }
 }
 
 async function gitFacts($: EngineInterface, cwd: string) {

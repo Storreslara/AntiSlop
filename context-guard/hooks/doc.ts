@@ -12,9 +12,34 @@ export const UNITS_SHOWN = 10
 export const NOT_FOUND = ' [not found in git]'
 export const TRUNCATED = ' [truncated]'
 export const unknown = (reason: string): string => `unknown (${reason})`
-export const passWins = (p: string, f: string): boolean => p !== '' && (f === '' || p > f)
-export const lastStamp = (text: string, word: string): string =>
-  [...text.matchAll(new RegExp(`^${word} +\\S+ +(\\S+)`, 'gm'))].map(m => m[1]).pop() ?? ''
+export const passWins = (p: string, f: string): boolean => p !== '' && (f === '' || Date.parse(p) > Date.parse(f))
+const TS = '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z'
+const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const passRe = (id: string): RegExp => new RegExp(`^PASS ${esc(id)} (${TS})( .*)?$`)
+const failRe = (id: string): RegExp => new RegExp(`^FAIL ${esc(id)} (${TS})$`, 'gm')
+export const latest = (xs: string[]): string => xs.sort((a, b) => Date.parse(a) - Date.parse(b)).pop() ?? ''
+
+export function passHeader(id: string, text: string): { ts: string; commit: string } | null {
+  const first = text.split('\n')[0] ?? ''
+  const m = first.match(passRe(id))
+  return m ? { ts: m[1], commit: (first.match(/ commit: ([0-9a-f]{7,40})(?= |$)/)?.[1] ?? '').slice(0, 7) } : null
+}
+
+export function unitVerdict(id: string, pass: string, fail: string): string[] {
+  const p = passHeader(id, pass)
+  const fails = [...fail.matchAll(failRe(id))].map(m => m[1])
+  if ((pass.trim() && !p) || (fail.trim() && !fails.length)) return [id, unknown('unparseable marker'), '']
+  const f = latest(fails)
+  if (p && passWins(p.ts, f)) return [id, 'PASS', p.commit]
+  return [id, f ? 'FAIL' : 'open', '']
+}
+
+const POINTER = /^session=(\S+) plan=(docs\/plans\/(?!\.)[A-Za-z0-9_-][A-Za-z0-9._-]*) unit=(\S+)$/
+export function parsePointer(text: string): { session: string; path: string; unit: string } | null {
+  const m = text.replace(/\r?\n$/, '').match(POINTER)
+  return m ? { session: m[1], path: m[2], unit: m[3] } : null
+}
+
 export const HEADINGS = ['Goal', 'Done', 'In progress', 'Next step', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 const ORDER = ['Goal', 'Next step', 'In progress', 'Done', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 
@@ -116,11 +141,11 @@ const cap = (s: any): any => (typeof s === 'string' && s.length > ITEM_CAP ? s.s
 function boundPlan(p: any, k: number, warns: string[]): any {
   if (!Array.isArray(p.units)) return { ...p, path: cap(p.path), unit: cap(p.unit) }
   const counts = { PASS: 0, FAIL: 0, open: 0 }
-  for (const u of p.units) counts[u[1] as keyof typeof counts]++
+  for (const u of p.units) if (u[1] in counts) counts[u[1] as keyof typeof counts]++
   const all = p.units.length <= UNITS_LIST_ALL
   const shown = all ? p.units : p.units.filter((u: string[]) => u[1] !== 'PASS').slice(0, Math.floor(UNITS_SHOWN / k))
   if (!all) warns.push(`trimmed plan units ${p.units.length} to ${shown.length}`)
-  return { path: cap(p.path), unit: cap(p.unit), counts, units: shown.map((u: string[]) => u.map(cap)), hidden: p.units.length - shown.length }
+  return { path: cap(p.path), unit: cap(p.unit), session: cap(p.session), counts, units: shown.map((u: string[]) => u.map(cap)), hidden: p.units.length - shown.length }
 }
 
 function bound(f: any, k: number, warns: string[]): any {
