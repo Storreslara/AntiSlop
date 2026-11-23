@@ -1,5 +1,20 @@
 export const BUDGET = 9000
 export const SUMMARY_CAP = 6000
+export const GOAL_CAP = 600
+export const NEXT_CAP = 1500
+export const FACTS_CAP = 3200
+export const ITEM_CAP = 80
+export const COMMITS_CAP = 8
+export const DIRTY_CAP = 10
+export const RECENT_CAP = 5
+export const UNITS_LIST_ALL = 12
+export const UNITS_SHOWN = 10
+export const NOT_FOUND = ' [not found in git]'
+export const TRUNCATED = ' [truncated]'
+export const unknown = (reason: string): string => `unknown (${reason})`
+export const passWins = (p: string, f: string): boolean => p !== '' && (f === '' || p > f)
+export const lastStamp = (text: string, word: string): string =>
+  [...text.matchAll(new RegExp(`^${word} +\\S+ +(\\S+)`, 'gm'))].map(m => m[1]).pop() ?? ''
 export const HEADINGS = ['Goal', 'Done', 'In progress', 'Next step', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 const ORDER = ['Goal', 'Next step', 'In progress', 'Done', 'Decisions', 'Open questions', 'Problems found', 'Tests and checks', 'Files in play']
 
@@ -41,19 +56,38 @@ Rules:
 const SECRETS: [string, RegExp][] = [
   ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g],
   ['anthropic-key', /sk-ant-[A-Za-z0-9_-]{20,}/g],
-  ['api-key', /sk-[A-Za-z0-9]{20,}/g],
+  ['api-key', /sk-[A-Za-z0-9_-]{20,}/g],
+  ['bearer', /\bBearer +[A-Za-z0-9._~+\/=-]{10,}/gi],
+  ['url-credentials', /(?<=:\/\/)[^\s\/:@]+:[^\s\/@]+@/g],
   ['github-token', /gh[pousr]_[A-Za-z0-9]{36,}/g],
   ['github-pat', /github_pat_[A-Za-z0-9_]{22,}/g],
   ['aws-key', /AKIA[0-9A-Z]{16}/g],
   ['slack-token', /xox[baprs]-[A-Za-z0-9-]{10,}/g],
   ['jwt', /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g],
 ]
-const ASSIGNMENT = /\b(password|passwd|secret|token|api_key)(\s*[:=]\s*)\S+/gi
+const ASSIGNMENT = /((?:password|passwd|secret|token|api_?key)[A-Za-z0-9_.-]*["']?[ \t]*[:=][ \t]*)("[^"\n]*"|'[^'\n]*'|[^\s"']+)/gi
 
 export function scrub(text: string): string {
   let out = text
   for (const [kind, re] of SECRETS) out = out.replace(re, `[redacted:${kind}]`)
-  return out.replace(ASSIGNMENT, '$1$2[redacted:assignment]')
+  return out.replace(ASSIGNMENT, '$1[redacted:assignment]')
+}
+
+export function scrubDeep(v: any): any {
+  if (typeof v === 'string') return scrub(v)
+  if (Array.isArray(v)) return v.map(scrubDeep)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubDeep(x)]))
+  return v
+}
+
+export function capSummary(sections: Record<string, string>, warnings: string[]): Record<string, string> {
+  const out = { ...sections }
+  for (const [h, n] of [['Goal', GOAL_CAP], ['Next step', NEXT_CAP]] as const) {
+    if (out[h].length <= n) continue
+    warnings.push(`truncated summary ${h} ${out[h].length} to ${n}`)
+    out[h] = out[h].slice(0, n) + TRUNCATED
+  }
+  return out
 }
 
 export function parseSummary(text: string): { sections: Record<string, string>; missing: string[] } {
@@ -72,10 +106,46 @@ export const markShas = (text: string, unknown: Set<string>, mark: string): stri
   text.replace(SHA, t => (unknown.has(t) ? t + mark : t))
 
 export const readFirst = (created: string, source: string): string =>
-  `Session handoff from ${created} (${source}). FACTS were collected by code from git and .claude at write time and are reliable. SUMMARY is the previous model's account: treat it as a lead, and check a claim (git log, the file, the test) before acting on it. Start with Next step.`
+  `Session handoff from ${created} (${source}). FACTS were collected by code from git and .claude at write time and are reliable; one that could not be read says unknown (reason). SUMMARY is the previous model's account: treat it as a lead, and check a claim (git log, the file, the test) before acting on it. Start with Next step.`
 
 const size = (d: any): number => JSON.stringify(d).length
 const SHORT = 120
+
+const cap = (s: any): any => (typeof s === 'string' && s.length > ITEM_CAP ? s.slice(0, ITEM_CAP - 3) + '...' : s)
+
+function boundPlan(p: any, k: number, warns: string[]): any {
+  if (!Array.isArray(p.units)) return { ...p, path: cap(p.path), unit: cap(p.unit) }
+  const counts = { PASS: 0, FAIL: 0, open: 0 }
+  for (const u of p.units) counts[u[1] as keyof typeof counts]++
+  const all = p.units.length <= UNITS_LIST_ALL
+  const shown = all ? p.units : p.units.filter((u: string[]) => u[1] !== 'PASS').slice(0, Math.floor(UNITS_SHOWN / k))
+  if (!all) warns.push(`trimmed plan units ${p.units.length} to ${shown.length}`)
+  return { path: cap(p.path), unit: cap(p.unit), counts, units: shown.map((u: string[]) => u.map(cap)), hidden: p.units.length - shown.length }
+}
+
+function bound(f: any, k: number, warns: string[]): any {
+  const list = (key: string, n: number): any => {
+    const xs = f[key]
+    if (!Array.isArray(xs)) return xs
+    const m = Math.floor(n / k)
+    if (xs.length <= m) return xs.map(cap)
+    warns.push(`trimmed ${key} ${xs.length} to ${m}`)
+    return [...xs.slice(0, m).map(cap), `(+${xs.length - m} more)`]
+  }
+  return {
+    ...f, branch: cap(f.branch), head: cap(f.head), sessionStart: cap(f.sessionStart), diffStat: cap(f.diffStat),
+    commitsThisSession: list('commitsThisSession', COMMITS_CAP), dirty: list('dirty', DIRTY_CAP), recentCommits: list('recentCommits', RECENT_CAP),
+    plan: f.plan && typeof f.plan === 'object' ? boundPlan(f.plan, k, warns) : f.plan,
+  }
+}
+
+export function boundFacts(f: any, warnings: string[]): any {
+  for (let k = 1; ; k *= 2) {
+    const warns: string[] = []
+    const out = bound(f, k, warns)
+    if (size(out) <= FACTS_CAP || k >= 8) { warnings.push(...warns); return out }
+  }
+}
 
 export function fitBudget(input: any): any {
   const d = structuredClone(input)
@@ -103,18 +173,27 @@ export function fitBudget(input: any): any {
   return d
 }
 
-const line = (xs: string[], none = 'none'): string => (xs.length ? xs.join('; ') : none)
+const line = (xs: string[] | string, none = 'none'): string => (typeof xs === 'string' ? xs : xs.length ? xs.join('; ') : none)
+
+function planLine(p: any): string {
+  if (!p) return 'none'
+  if (typeof p === 'string') return p
+  const head = `${p.path} (unit ${p.unit}).`
+  if (!Array.isArray(p.units)) return `${head} Units: ${p.units}`
+  const units = p.units.map((u: string[]) => `${u[0]} ${u[1]}${u[2] ? ' ' + u[2] : ''}`)
+  return `${head} Units (${p.counts.PASS} PASS, ${p.counts.FAIL} FAIL, ${p.counts.open} open): ${line(units)}${p.hidden ? ` (+${p.hidden} more)` : ''}`
+}
 
 function factLines(f: any): string[] {
-  const plan = f.plan
-  const units = plan ? plan.units.map((u: string[]) => `${u[0]} ${u[1]}${u[2] ? ' ' + u[2] : ''}`) : []
+  const why = (n: string): string => String(n === 'plan units' ? f.plan?.units : f[n]).replace(/^unknown /, '')
   return [
     `- Branch: ${f.branch}. HEAD: ${f.head}`,
-    `- Commits this session (since ${f.sessionStart || 'unknown'}): ${line(f.commitsThisSession)}`,
+    `- Commits this session (since ${f.sessionStart}): ${line(f.commitsThisSession)}`,
     `- Uncommitted: ${line(f.dirty)}. Diff vs HEAD: ${f.diffStat || 'none'}.`,
     `- Recent commits: ${line(f.recentCommits)}`,
-    `- Active plan: ${plan ? `${plan.path} (unit ${plan.unit}). Units: ${line(units)}` : 'none'}`,
+    `- Active plan: ${planLine(f.plan)}`,
     `- Pending review: ${f.pendingReview}. WIP sentinels: ${f.wip}.`,
+    `- Unreadable: ${line((f.unreadable ?? []).map((n: string) => `${n} ${why(n)}`))}`,
   ]
 }
 

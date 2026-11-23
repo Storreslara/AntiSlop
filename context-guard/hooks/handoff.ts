@@ -1,5 +1,5 @@
 import type { EngineInterface } from 'claude-code'
-import { PROMPT, SUMMARY_CAP, fitBudget, markShas, parseSummary, readFirst, renderMd, scrub, shaTokens } from './doc'
+import { NOT_FOUND, PROMPT, SUMMARY_CAP, boundFacts, capSummary, fitBudget, lastStamp, markShas, parseSummary, passWins, readFirst, renderMd, scrub, scrubDeep, shaTokens, unknown } from './doc'
 
 const TIMEOUT_MS = 90000
 const ARMED = 'armed'
@@ -38,77 +38,92 @@ function sh($: EngineInterface, argv: string[], cwd?: string): Promise<Run> {
   return $.process.run(argv, { cwd, timeoutMs: 15000 }) as Promise<Run>
 }
 
+const why = (e: unknown): string => String((e as any)?.message ?? e).split('\n')[0]
+
 let startHead = ''
+let startWhy = 'session start not seen'
 export async function noteStart($: EngineInterface): Promise<void> {
   try {
-    startHead = (await sh($, ['git', 'rev-parse', '--short', 'HEAD'], sessionCwd || undefined)).stdout.trim()
-  } catch {
+    const r = await sh($, ['git', 'rev-parse', '--short', 'HEAD'], sessionCwd || undefined)
+    startHead = r.exitCode === 0 ? r.stdout.trim() : ''
+    startWhy = r.exitCode !== 0 ? `git exit ${r.exitCode}` : startHead ? '' : 'git printed nothing'
+  } catch (e) {
     startHead = ''
+    startWhy = why(e)
   }
 }
 
-async function gitOut($: EngineInterface, cwd: string, argv: string[]): Promise<string> {
+async function got<T>(bad: string[], name: string, fn: () => Promise<T>): Promise<T | string> {
   try {
-    const r = await sh($, ['git', ...argv], cwd)
-    return r.exitCode === 0 ? scrub(r.stdout) : ''
-  } catch {
-    return ''
+    return await fn()
+  } catch (e) {
+    bad.push(name)
+    return unknown(why(e))
   }
+}
+
+async function gitText($: EngineInterface, cwd: string, argv: string[]): Promise<string> {
+  const r = await sh($, ['git', ...argv], cwd)
+  if (r.exitCode !== 0) throw new Error(`git exit ${r.exitCode}`)
+  return r.stdout
 }
 
 const lines = (text: string): string[] => text.split('\n').filter(l => l.trim() !== '')
 
-async function readText($: EngineInterface, path: string): Promise<string> {
-  try {
-    return String(await $.fs.read(path))
-  } catch {
-    return ''
-  }
+async function readIfExists($: EngineInterface, path: string): Promise<string> {
+  return (await $.fs.exists(path)) ? String(await $.fs.read(path)) : ''
 }
 
 async function countFiles($: EngineInterface, dir: string, prefix: string): Promise<number> {
-  try {
-    return ((await $.fs.list(dir)) as { name: string }[]).filter(e => e.name.startsWith(prefix)).length
-  } catch {
-    return 0
-  }
+  return ((await $.fs.list(dir)) as { name: string }[]).filter(e => e.name.startsWith(prefix)).length
 }
 
 async function unitStatus($: EngineInterface, cwd: string, id: string): Promise<string[]> {
-  const pass = await readText($, `${cwd}/.claude/reviewed/${id}.pass`)
-  if (pass.trim()) return [id, 'PASS', (pass.match(/commit:\s*([0-9a-f]{7,40})/)?.[1] ?? '').slice(0, 7)]
-  const fail = await readText($, `${cwd}/.claude/reviewed/${id}.fail`)
+  const pass = await readIfExists($, `${cwd}/.claude/reviewed/${id}.pass`)
+  const fail = await readIfExists($, `${cwd}/.claude/reviewed/${id}.fail`)
+  if (passWins(lastStamp(pass, 'PASS'), lastStamp(fail, 'FAIL'))) return [id, 'PASS', (pass.match(/commit:\s*([0-9a-f]{7,40})/)?.[1] ?? '').slice(0, 7)]
   return [id, fail.trim() ? 'FAIL' : 'open', '']
 }
 
-async function planFacts($: EngineInterface, cwd: string) {
-  const spec = await readText($, `${cwd}/.claude/active-spec`)
-  const path = spec.match(/plan=(\S+)/)?.[1]
-  if (!path) return null
-  let names: string[] = []
-  try {
-    names = ((await $.fs.list(`${cwd}/${path}/contracts`)) as { name: string }[]).map(e => e.name)
-  } catch {}
+async function unitList($: EngineInterface, cwd: string, path: string): Promise<string[][]> {
+  const names = ((await $.fs.list(`${cwd}/${path}/contracts`)) as { name: string }[]).map(e => e.name)
   const ids = names.filter(n => n.endsWith('.md')).map(n => n.slice(0, -3)).filter(n => !/-fix\d+$/.test(n))
   const units: string[][] = []
   for (const id of ids) units.push(await unitStatus($, cwd, id))
-  return { path, unit: spec.match(/unit=(\S+)/)?.[1] ?? '', units }
+  return units
+}
+
+async function planFacts($: EngineInterface, cwd: string, bad: string[]) {
+  let spec = ''
+  try {
+    spec = await readIfExists($, `${cwd}/.claude/active-spec`)
+  } catch (e) {
+    bad.push('plan')
+    return unknown(why(e))
+  }
+  const path = spec.match(/plan=(\S+)/)?.[1]
+  if (!path) return null
+  return { path, unit: spec.match(/unit=(\S+)/)?.[1] ?? '', units: await got(bad, 'plan units', () => unitList($, cwd, path)) }
 }
 
 async function gitFacts($: EngineInterface, cwd: string) {
-  const git = (...argv: string[]) => gitOut($, cwd, argv)
-  const since = startHead ? lines(await git('log', '--oneline', `${startHead}..HEAD`)) : []
+  const bad: string[] = []
+  const git = (name: string, argv: string[], pick: (t: string) => unknown = t => t.trim()) =>
+    got(bad, name, async () => pick(await gitText($, cwd, argv)))
+  const sessionStart = startHead || unknown(startWhy)
+  if (!startHead) bad.push('sessionStart', 'commitsThisSession')
   return {
-    branch: (await git('rev-parse', '--abbrev-ref', 'HEAD')).trim(),
-    head: (await git('log', '-1', '--format=%h %s')).trim(),
-    sessionStart: startHead,
-    commitsThisSession: since,
-    dirty: lines(await git('status', '--short')),
-    diffStat: (await git('diff', '--shortstat', 'HEAD')).trim(),
-    recentCommits: lines(await git('log', '--oneline', '-n', '10')),
-    plan: await planFacts($, cwd),
-    pendingReview: await countFiles($, `${cwd}/.claude`, '.pending-review.'),
-    wip: await countFiles($, `${cwd}/.claude`, 'wip-handoff.'),
+    branch: await git('branch', ['rev-parse', '--abbrev-ref', 'HEAD']),
+    head: await git('head', ['log', '-1', '--format=%h %s']),
+    sessionStart,
+    commitsThisSession: startHead ? await git('commitsThisSession', ['log', '--oneline', `${startHead}..HEAD`], lines) : sessionStart,
+    dirty: await git('dirty', ['status', '--short'], lines),
+    diffStat: await git('diffStat', ['diff', '--shortstat', 'HEAD']),
+    recentCommits: await git('recentCommits', ['log', '--oneline', '-n', '10'], lines),
+    plan: await planFacts($, cwd, bad),
+    pendingReview: await got(bad, 'pendingReview', () => countFiles($, `${cwd}/.claude`, '.pending-review.')),
+    wip: await got(bad, 'wip', () => countFiles($, `${cwd}/.claude`, 'wip-handoff.')),
+    unreadable: bad,
   }
 }
 
@@ -142,10 +157,11 @@ async function checkSummary($: EngineInterface, cwd: string, text: string, reaso
   if (text.length > SUMMARY_CAP) return { summary: null, reason: 'summary-over-cap', warnings }
   const parsed = parseSummary(scrub(text))
   if (parsed.missing.length) return { summary: null, reason: `summary-missing-headings: ${parsed.missing.join(',')}`, warnings }
-  const bad = await unknownShas($, cwd, parsed.sections)
+  const capped = capSummary(parsed.sections, warnings)
+  const bad = await unknownShas($, cwd, capped)
   const summary: Record<string, string> = {}
-  for (const [h, body] of Object.entries(parsed.sections)) summary[h] = markShas(body, bad, ' [not found in git]')
-  for (const sha of bad) warnings.push(`sha ${sha} not found in git`)
+  for (const [h, body] of Object.entries(capped)) summary[h] = markShas(body, bad, NOT_FOUND)
+  if (bad.size) warnings.push(`shas not found in git: ${[...bad].join(', ')}`)
   return { summary, reason: '', warnings }
 }
 
@@ -160,11 +176,12 @@ async function setAsideNext($: EngineInterface, cwd: string, gen: string): Promi
 async function write($: EngineInterface, source: string): Promise<Result> {
   const { cwd, store } = await paths($)
   const gen = newGen()
-  const facts = await gitFacts($, cwd)
+  const raw = await gitFacts($, cwd)
   const fork = await summarize($)
   const checked = await checkSummary($, cwd, fork.text, fork.reason)
   const created = new Date().toISOString().replace(/\.\d+Z$/, 'Z')
   const degraded = checked.reason !== ''
+  const facts = boundFacts(scrubDeep(raw), checked.warnings)
   const doc = fitBudget({
     schema: 'context-guard-handoff/1', gen, created, source, project: cwd, degraded, reason: checked.reason,
     readFirst: readFirst(created, source), summary: checked.summary, facts, warnings: checked.warnings,

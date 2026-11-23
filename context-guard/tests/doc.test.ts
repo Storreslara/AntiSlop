@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { BUDGET, HEADINGS, SUMMARY_CAP, fitBudget, markShas, parseSummary, renderMd, scrub, shaTokens } from '../hooks/doc'
+import { BUDGET, GOAL_CAP, HEADINGS, NEXT_CAP, SUMMARY_CAP, TRUNCATED, boundFacts, capSummary, fitBudget, lastStamp, markShas, parseSummary, passWins, renderMd, scrub, scrubDeep, shaTokens, unknown } from '../hooks/doc'
 
 const mk = (over: any = {}) => ({
   schema: 'context-guard-handoff/1', gen: 'g1', created: '2026-11-23T17:15:02Z', source: 'button', project: '/p', degraded: false, reason: '',
   readFirst: 'READ-FIRST',
   summary: Object.fromEntries(HEADINGS.map(h => [h, `${h} body`])),
-  facts: { branch: 'main', head: 'abc1234 s', sessionStart: '', commitsThisSession: [], dirty: [], diffStat: '', recentCommits: [], plan: null, pendingReview: 0, wip: 0 },
+  facts: { branch: 'main', head: 'abc1234 s', sessionStart: '', commitsThisSession: [], dirty: [], diffStat: '', recentCommits: [], plan: null, pendingReview: 0, wip: 0, unreadable: [] },
   warnings: [] as string[], ...over,
 })
 
@@ -22,6 +22,44 @@ describe('doc', () => {
     expect(scrub('api_key=zzz and token: abc')).toBe('api_key=[redacted:assignment] and token: [redacted:assignment]')
     expect(scrub('ordinary tokens are fine')).toBe('ordinary tokens are fine')
   })
+  test('scrub redacts suffixed names, sk- with dashes, Bearer tokens and URL credentials', () => {
+    expect(scrub('DB_PASSWORD=hunter2 client_secret: s3cr3t npm test')).toBe('DB_PASSWORD=[redacted:assignment] client_secret: [redacted:assignment] npm test')
+    expect(scrub('{"password": "x y"}')).toBe('{"password": [redacted:assignment]}')
+    expect(scrub('key sk-proj-' + 'A'.repeat(24))).toBe('key [redacted:api-key]')
+    expect(scrub('Authorization: Bearer abc.def-ghi_jkl')).toBe('Authorization: [redacted:bearer]')
+    expect(scrub('git clone https://u:pw@host/x')).toBe('git clone https://[redacted:url-credentials]host/x')
+    expect(scrub('password:\n## In progress')).toBe('password:\n## In progress')
+  })
+  test('scrubDeep reaches strings in arrays and objects and leaves the rest', () => {
+    expect(scrubDeep({ a: ['token=abc', 3], b: { c: null } })).toEqual({ a: ['token=[redacted:assignment]', 3], b: { c: null } })
+  })
+  test('unknown, passWins and lastStamp', () => {
+    expect(unknown('git exit 128')).toBe('unknown (git exit 128)')
+    expect([passWins('', ''), passWins('b', ''), passWins('b', 'a'), passWins('a', 'b'), passWins('', 'a')]).toEqual([false, true, true, false, false])
+    expect(lastStamp('FAIL u 2026-01-01T00:00:00Z\nx\n\nFAIL u 2026-02-01T00:00:00Z\n', 'FAIL')).toBe('2026-02-01T00:00:00Z')
+    expect(lastStamp('PASS u 2026-01-01T00:00:00Z commit: a', 'FAIL')).toBe('')
+  })
+  test('capSummary cuts Goal and Next step only, with a warning', () => {
+    const w: string[] = []
+    const out = capSummary({ Goal: 'g'.repeat(GOAL_CAP + 1), 'Next step': 'n'.repeat(NEXT_CAP), Done: 'd'.repeat(5000) }, w)
+    expect(out.Goal).toBe('g'.repeat(GOAL_CAP) + TRUNCATED)
+    expect(out['Next step']).toHaveLength(NEXT_CAP); expect(out.Done).toHaveLength(5000)
+    expect(w).toEqual([`truncated summary Goal ${GOAL_CAP + 1} to ${GOAL_CAP}`])
+  })
+  test('boundFacts caps lists and strings, keeps unknown strings and counts units', () => {
+    const w: string[] = []
+    const units = Array.from({ length: 20 }, (_, i) => [`u${i}`, i < 5 ? 'PASS' : 'open', ''])
+    const f = { ...mk().facts, dirty: Array.from({ length: 12 }, (_, i) => `f${i}`), head: 'h'.repeat(200), recentCommits: unknown('git exit 1'), plan: { path: 'p', unit: 'u0', units } }
+    const out = boundFacts(f, w)
+    expect(out.dirty).toHaveLength(11); expect(out.dirty[10]).toBe('(+2 more)')
+    expect(out.head).toHaveLength(80); expect(out.recentCommits).toBe('unknown (git exit 1)')
+    expect(out.plan.counts).toEqual({ PASS: 5, FAIL: 0, open: 15 }); expect(out.plan.units).toHaveLength(10); expect(out.plan.hidden).toBe(10)
+    expect(w).toContain('trimmed dirty 12 to 10')
+  })
+  test('boundFacts lists a plan of 12 units in full', () => {
+    const units = Array.from({ length: 12 }, (_, i) => [`u${i}`, 'PASS', 'abc1234'])
+    expect(boundFacts({ ...mk().facts, plan: { path: 'p', unit: 'u', units } }, []).plan).toMatchObject({ hidden: 0, units })
+  })
   test('shaTokens finds hex tokens of 7 to 40 and skips pure digits', () => {
     expect(shaTokens('see abc1234 and deadbeef00 but 2026112 and abc12')).toEqual(['abc1234', 'deadbeef00'])
   })
@@ -37,6 +75,12 @@ describe('doc', () => {
   })
   test('fitBudget leaves a small document alone', () => {
     expect(fitBudget(mk())).toEqual(mk())
+  })
+  test('renderMd shows readFirst, counts, the plan line, unreadable facts and warnings', () => {
+    const plan = { path: 'p', unit: 'u1', counts: { PASS: 1, FAIL: 0, open: 1 }, units: [['u1', 'PASS', 'abc1234'], ['u2', 'open', '']], hidden: 0 }
+    const facts = { ...mk().facts, pendingReview: 3, wip: 2, plan, dirty: unknown('git exit 128'), unreadable: ['dirty'] }
+    const out = renderMd(mk({ facts, warnings: ['w1'] }))
+    for (const t of ['READ-FIRST', 'Pending review: 3. WIP sentinels: 2.', 'Units (1 PASS, 0 FAIL, 1 open): u1 PASS abc1234; u2 open', 'Uncommitted: unknown (git exit 128).', 'Unreadable: dirty (git exit 128)', 'Warnings: w1']) expect(out).toContain(t)
   })
   test('renderMd of a degraded handoff replaces the summary and keeps the facts', () => {
     const out = renderMd(mk({ degraded: true, reason: 'timeout', summary: null }))

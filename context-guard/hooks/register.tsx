@@ -4,12 +4,12 @@ import { disarm, noteStart, serial, setCwd, writeHandoff } from './handoff'
 export const register: Register = on => {
   on('session.start', async ($, e: any, next) => {
     setCwd(e.cwd)
-    await noteStart($)
     try {
       await $.command.register({ name: 'handoff', description: 'Write a handoff for the next session, or disarm it.', argumentHint: '[disarm]' })
     } catch (error) {
       void $.ui.toast(`context-guard: /handoff is not available (${String(error)})`)
     }
+    await noteStart($)
     return next(e)
   })
 
