@@ -183,6 +183,8 @@ review bodies (`FAIL — unit 128.`) set the verdict. Fix `cg-handoff-doc-fix2.m
 `.pass` header is line 1 `^PASS <id> <ISO> …`, `.fail` headers are whole lines `^FAIL <id> <ISO>$`, newest by
 greatest timestamp, no valid header = `unknown (unparseable marker)`. All 825 `.pass` line 1s and 194 `.fail` line 1s in
 this repo's `.claude/reviewed` match it (checked 2026-11-23); `kit/markers.fixture.ts` holds five real excerpts.
+`kit/mutate.sh` now prints `no-change: <name>` when a mutation's target text is absent, so a mutation criterion
+fails before the fix instead of passing vacuously.
 Loose-parse audit of the unit (same defect class, found twice):
 - Marker headers: wrong unit status. **Fixed in fix2.**
 - `.pass` commit taken from anywhere in the file: a v2 marker (no `commit:` on line 1) could show a body sha as the

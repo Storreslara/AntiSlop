@@ -1,8 +1,10 @@
 # spec-master's mutation runner. `bash mutate.sh <unit>` applies each mutation to a temp copy of context-guard,
 # runs the unit's acceptance tests there, and prints the name of every test that still passes (should fail).
-# Prints nothing when every mutation is caught. The repo's context-guard/ is never written.
+# Prints nothing when every mutation is caught; prints `no-change: <name>` when a mutation's target text is absent. The repo's context-guard/ is never written.
 K=docs/plans/context-guard/kit; T=$(mktemp -d)
 m(){ rm -rf "$T/cg"; cp -r context-guard "$T/cg"; for f in $4; do cp "$K/$f" "$T/cg/tests/"; done; sed -i "$1" "$T/cg/hooks/$3"
+  # A mutation that changes nothing means the prescribed code shape is missing: report it, do not run.
+  if cmp -s "context-guard/hooks/$3" "$T/cg/hooks/$3"; then echo "no-change: $2"; return; fi
   claude plugin test "$T/cg" 2>&1 | grep -qF "(pass) accept > $2" && echo "$2"; }
 case "$1" in
   cg-writer) W="writer.accept.test.ts writer-fix1.accept.test.ts"
