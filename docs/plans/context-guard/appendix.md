@@ -56,3 +56,18 @@ notice shown, 0 loads, `armed` emptied). For the scribe (not edited here): `CONT
 is `/cg-handoff`, not `/handoff`); `.claude/wiki/changelog.md:18` (says the manifest and README still advertise the
 settings; true until cg-honest-docs lands); `.claude/wiki/conventions.md:102` (names `/handoff` as a caller);
 `CHANGELOG.md:5` (cg-scaffold bullet naming the two defaults; history).
+
+## cg-honest-docs FAIL and claim audit (2026-11-23)
+
+FAIL 2026-11-23T22:44:50Z (671b28d3): the manifest said the `/cg-handoff` command "write[s] a handoff document and
+clear[s]"; it never clears. The wording came from spec-master's own contract Objective. Audit of every claim in the
+writer's README, plugin.json, MANUAL-ACCEPTANCE and CHANGELOG against register.tsx, press.ts, handoff.ts,
+consume-handoff.sh: **false**: the command clears (manifest); the CHANGELOG "say only what exists"; the Interop step
+("press the button, then check a real `/clear` with a typed next.md": the button clears at once and sets a pending
+next.md aside, so it cannot set that up). **Imprecise**: "loads the handoff once in the next session" (only on the next
+`/clear`, and not when an antislop typed handoff is pending); "Then `/tui fullscreen` for clicks" next to a classic-click
+check (clicking is unproven live in either renderer); Fork round trip "from the fork summary" (a degraded write has
+none); README silent on a failed write (toast, no clear) and on hotkey `1`. **True**: `/cg-handoff disarm` cancels an
+armed one (files to `disarmed/`, `armed` emptied); the partial-move setup; the launch line; the button dims during a
+turn; no `userConfig` reader. Fix contract `cg-honest-docs-fix1.md`; the phrases live in `kit/honest-check.sh` (kit
+edit done 2026-11-23).
