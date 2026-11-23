@@ -41,3 +41,4 @@ microworlds/
 .claude/improvement-ledger/
 .claude/active-spec
 .claude/.spec-bar-cache
+.claude/handoff/

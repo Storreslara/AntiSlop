@@ -922,6 +922,14 @@ else
   fail=1
 fi
 echo
+echo "== session-start.sh handoff injection =="
+if bash tests/session-start-handoff.test.sh; then
+  echo "OK   tests/session-start-handoff.test.sh"
+else
+  echo "FAIL tests/session-start-handoff.test.sh"
+  fail=1
+fi
+echo
 echo "== Codex adapter: JSON validity =="
 for f in adapters/codex/hooks/hooks.json \
          adapters/codex/.codex-plugin/plugin.json \

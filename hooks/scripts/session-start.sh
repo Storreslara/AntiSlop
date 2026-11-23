@@ -189,6 +189,19 @@ if [ -d "$il_dir" ] && [ -n "$il_version" ]; then
   fi
 fi
 
+# Job 9: on /clear, load a pending .claude/handoff/next.md once. Move it to
+# consumed/ first and read the moved copy; if the move fails nothing is loaded,
+# so the handoff can never load twice. Never fails the session start.
+handoff_next="${dot}/handoff/next.md"
+if [ "$source_type" = "clear" ] && [ -f "$handoff_next" ]; then
+  handoff_moved="${dot}/handoff/consumed/$(date -u +%Y%m%dT%H%M%SZ).md"
+  if mkdir -p "${dot}/handoff/consumed" 2>/dev/null && mv "$handoff_next" "$handoff_moved" 2>/dev/null; then
+    handoff_text="$(cat "$handoff_moved" 2>/dev/null || true)"
+    [ -z "$handoff_text" ] || context_parts+=("session handoff:
+${handoff_text}")
+  fi
+fi
+
 if [ "${#context_parts[@]}" -gt 0 ]; then
   joined="$(printf '%s\n\n' "${context_parts[@]}")"
   jq -n --arg msg "$joined" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $msg}}'
