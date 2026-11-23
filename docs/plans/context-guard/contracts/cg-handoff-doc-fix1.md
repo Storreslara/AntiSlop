@@ -39,7 +39,7 @@ Runners: `docs/plans/context-guard/kit/accept.sh` and `kit/mutate.sh`. Criteria 
 5. run: `git diff --quiet HEAD -- context-guard && bash tests/validate.sh >/dev/null 2>&1 || echo validate` (Bash tool timeout 600000)
    exit: 0
    stdout: empty
-6. run: `bash docs/plans/context-guard/kit/framing.sh`
+6. run: `[ "$(bash docs/plans/context-guard/kit/framing.sh)" -le 9100 ] && echo ok`
    exit: 0
-   stdout: a number <= 9100
+   stdout: `ok`
    mutation: none; it pins the PASSed consumer's framing (a 9,000-char JSON injects 9,059 chars).
