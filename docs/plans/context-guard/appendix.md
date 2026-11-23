@@ -43,3 +43,16 @@ in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
 - Fixtures: `consume-fixture.sh` gained a `CG_HOOK` override (default unchanged) so tests can run a mutated copy;
   `hf.sh` adds outside files and an md-only failing `mv` shim for cg-consume-harden.
 
+## cg-honest-docs (2026-11-23)
+
+cg-command-name PASSed (2a0e3a0d). Its review found the manifest description ("Warns when the context window fills up")
+and the unused `userConfig` `warnAtPercent`/`autoAtPercent` ("the handoff runs by itself") still promising the dropped
+cg-threshold, and README line 13 advertising them. Owner: "Honest manifest + docs only", no behaviour change. Nothing
+reads `userConfig`: `register` takes `on` only, no kit or repo test reads either key, and `tests/validate.sh` runs only
+`claude plugin validate` and the tests. cg-scaffold's PASSed criterion 1 (prints the two defaults) is historical after
+cg-honest-docs. The partial-move notice can be triggered by hand: replace the armed `handoff-<gen>.md` with a non-empty
+directory and put an empty file `consumed/handoff-<gen>.md`; the md move fails (proved on the consume fixture:
+notice shown, 0 loads, `armed` emptied). For the scribe (not edited here): `CONTEXT.md:617` (the context-guard command
+is `/cg-handoff`, not `/handoff`); `.claude/wiki/changelog.md:18` (says the manifest and README still advertise the
+settings; true until cg-honest-docs lands); `.claude/wiki/conventions.md:102` (names `/handoff` as a caller);
+`CHANGELOG.md:5` (cg-scaffold bullet naming the two defaults; history).

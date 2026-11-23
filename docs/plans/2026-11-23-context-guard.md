@@ -221,7 +221,7 @@ Loose-parse audit of the unit: `docs/plans/context-guard/appendix.md`.
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc (PASS). W4b: cg-doc-status. W5: cg-button (all PASS). W6: cg-command-name.
+- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W2b: cg-consume-harden (all PASS). W3: cg-writer (fix1). W4: cg-handoff-doc (PASS). W4b: cg-doc-status. W5: cg-button (all PASS). W6: cg-command-name (PASS 2a0e3a0d). W7: cg-honest-docs (manifest and docs only; appendix).
 
 ## Open Questions
 
