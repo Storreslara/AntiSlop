@@ -5,6 +5,8 @@ Owner-run, manual. Plan `docs/plans/2026-11-23-mod-suite-v2.md`. S1 gates v2-key
 
 ## S1: does a keybinding run the plugin command?
 
+SUPERSEDED 2026-11-23: dropped by the owner; see `docs/plans/2026-11-23-context-guard.md`. Do not run.
+
 1. `cd /home/sebas/AntiSlop && claude --plugin-dir /home/sebas/AntiSlop --debug`
 2. In the debug log, find the line saying the `--plugin-dir` antislop overrides the installed version. Record it.
 3. Type `/handoff` and read the autocomplete. Record the exact command name shown (expected `/antislop:handoff-clear`).
@@ -34,7 +36,7 @@ verdict: pending
 
 ## L1: live handoff round trip (consume-before-emit check)
 
-In the same session, after S1 passed:
+Optional (2026-11-23): gates nothing. Run it with `/antislop:handoff-clear` typed instead of a key:
 1. Do a little work (ask a question). Press the handoff key; wait for the model to finish writing `next.md`.
 2. Note one line from its `## Work completed` section.
 3. Type `/clear`. As the first message ask: "What does the session handoff say under Work completed?"

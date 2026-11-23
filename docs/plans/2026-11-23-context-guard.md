@@ -1,0 +1,129 @@
+# context-guard: a clickable handoff button (mod suite v3)
+
+Date: 2026-11-23. Status: draft for owner approval. Supersedes the keybinding route of
+`docs/plans/2026-11-23-mod-suite-v2.md` (v2-keybind-doc and S1 are marked superseded there). The owner's seven steps
+(relayed by the coordinator, 2026-11-23) are the requirements; owner decisions: the plugin lives in `context-guard/`
+in this repo with its own manifest, launched with `--plugin-dir`; antislop's typed handoff (`commands/handoff-clear.md`,
+`session-start.sh` Job 9, `.claude/handoff/next.md`) stays as the fallback; the new store is
+`~/.claude/handoffs/<project-key>/`.
+
+## Goal
+
+- G1. An `AbovePrompt` band shows **New session with handoff** (hotkey `1`) and **Fresh session** (hotkey `2`).
+- G2. Pressing 1 writes a handoff (summary fork, 90 s cap, git-facts-only when degraded), arms it, then clears.
+- G3. The next session after a clear receives the armed handoff once (`consume-handoff.sh`).
+- G4. One `/clear` never loads both the antislop `next.md` and a context-guard generation.
+- G5. `/handoff` writes one by hand; crossing the warn and auto thresholds toasts and auto-writes once.
+
+## What the investigation found (2026-11-23)
+
+- **Function hooks are early access, off by default.** The reference README (code-modernization `hooks/README.md`,
+  "Live progress pane") says to start with `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1`; the variable is in the 2.1.330
+  binary's env list. Without it the module never loads; the `SessionStart` command hook still runs.
+- **API names exist in 2.1.330** (read from the binary's call table, not from docs): `command.run`, `prompt.fill`,
+  `ui.toast`, `ui.render`, `session.measure`, `session.usage`, `model.fork`, `model.complete`, `command.register`,
+  `store.get/set`, `fs.read/write`, `clock.after`.
+  - `$.command.run` is a **call** (`command:{run:Ca("command.run",…)}`) with one guard: it refuses when called from a
+    `command.run` hook holding the turn. Built-in hooks match `command.run` with `command: ["clear","resume"]`. Whether
+    a call from `onPress` really clears the live session is unproven: S2.
+  - `$.model.fork({ prompt, effort? })` forks the main thread with tools denied ("A model fork cannot use tools") and
+    answers `{ isAnswered, text }` or `{ isAnswered: false, reason }`, e.g. `nothing-to-fork` before the first reply.
+    No timeout argument was found; the 90 s cap is a race against `$.clock.after(90000)`.
+  - `session.measure` is an **event** with fields `context`, `rateLimits`, `cost`, `changed`; the shape of `context`
+    (tokens, percent, window) is unknown: S2.
+- **Clicking needs the fullscreen renderer.** The binary's tip reads "Try the fullscreen renderer for flicker-free
+  output and mouse support · /tui fullscreen" (or `CLAUDE_CODE_NO_FLICKER=1`). The reference README: band hotkeys work
+  "from an empty prompt"; buttons are "pressed by clicking". Under the classic renderer the button is drawn but not
+  clickable: press `1` with an empty prompt. S2 confirms both.
+- **Tooling.** `claude plugin test <dir>` runs every `*.test.ts(x)` with the engine's own kit (`claude-code/testing`,
+  `$`, `on`, `mock.clock`); it ran code-modernization's 143 tests offline in 3.6 s. `claude plugin validate <dir>`
+  parses `modules` and rejects a syntax error in `register.tsx` or a missing module file (prototype, scratchpad).
+  Runtimes: `node` v26 only (no bun, deno); no npm dependency is added. Shell tests run with `bash`.
+- **Settings.** Plugin options are `userConfig` in `.claude-plugin/plugin.json` (code-modernization), set in `/config`
+  or `pluginConfigs`; `register(on, raw)` receives them.
+- **Registries.** `tests/trust-model-bijection.test.js` reads `hooks/scripts/*.sh` and il-8 reads `hooks/hooks.json`, both
+  antislop's own; `context-guard/hooks/consume-handoff.sh` is a separate plugin's hook, so no trust-model row and no
+  `GATES` entry apply. No `fileHashes` (antislop-shipped files only). `package.json` `files` omits `context-guard/`, so
+  npm never ships it; constitution P3 and `version-stamp-check.sh` watch only `.claude-plugin/plugin.json`, so
+  `context-guard/.claude-plugin/plugin.json` carries its own `0.1.0` and antislop is not bumped. `tests/validate.sh`
+  does not see `context-guard/`; cg-scaffold wires it in.
+
+## Decisions
+
+1. **Layout.** `context-guard/.claude-plugin/plugin.json` (name `context-guard`, version `0.1.0`, `userConfig`),
+   `context-guard/hooks/hooks.json` (`"modules": ["./register.tsx"]`, plus `SessionStart` matcher `clear` running
+   `bash "${CLAUDE_PLUGIN_ROOT}/hooks/consume-handoff.sh"`), `context-guard/README.md`, `context-guard/CHANGELOG.md`,
+   `context-guard/tests/`. Tests: `claude plugin test context-guard` and `bash context-guard/tests/*.test.sh`.
+2. **Project key and store.** `<project-key>` = the project dir with every character outside `[A-Za-z0-9]` replaced by
+   `-` (`/home/sebas/AntiSlop` gives `-home-sebas-AntiSlop`, as `~/.claude/projects/` names it); computed the same in
+   shell and TS. Store `~/.claude/handoffs/<key>/`: `handoff-<gen>.md`, `handoff-<gen>.json`, `armed`, `consumed/`,
+   `superseded/`, `disarmed/`. `<gen>` = UTC `%Y%m%dT%H%M%SZ` plus `-` and 6 random `[a-z0-9]`. Tests set `HOME` to a temp dir.
+3. **Arming is last.** `writeHandoff($, source)` writes `.md` and `.json`, then `<gen>` into `armed`. It returns
+   `{ ok, reason, degraded, path }`; any failure before arming leaves `armed` unchanged.
+4. **Delivered once.** `consume-handoff.sh`, on `source == "clear"` only: read `armed`; move both files to `consumed/`;
+   only if the move succeeded, empty `armed` and emit the JSON as `additionalContext`. Always exit 0.
+5. **Interop rule (Open Question 2, recommended A): the typed handoff wins a tie, so one `/clear` loads one handoff.**
+   Antislop's Job 9 is unchanged and always loads a pending `next.md`; both SessionStart(clear) hooks may run in
+   either order or at once. So `consume-handoff.sh` yields (moves the generation to `superseded/`, empties `armed`,
+   emits nothing) when `.claude/handoff/next.md` exists, or when a file in `.claude/handoff/consumed/` has a ctime
+   (`stat -c %Z`, set by Job 9's rename) at or after the armed JSON's mtime. An mtime test was tried first and failed:
+   Job 9's `mv` keeps the typed file's old mtime, so with Job 9 first and an older `next.md` both loaded (prototype,
+   2026-11-23; the ctime rule gave 1 load in all 10 order-and-case runs). `writeHandoff` moves a pending `next.md` to
+   `.claude/handoff/superseded/<gen>.md` (not `consumed/`, which would trip the rule) before arming. Cost: a typed
+   handoff consumed in the same second as an arming drops that generation to `superseded/`; never a double load.
+6. **Button 1 (`press1`)**, as the owner wrote it: guards (`isWorking`: toast "Wait for the turn to finish"; `busy`:
+   toast "Session handoff in progress"), toast "Writing session handoff (up to 90 s)...", `await serial(() =>
+   writeHandoff($, 'button'))`, on failure toast the reason and stop without clearing, on success
+   `$.command.run({ command: 'clear' })`, on a throw `$.prompt.fill({ text: '/clear' })` plus a toast "Press Enter to
+   start the new session"; `busy = false` in `finally`. If S2 shows `command.run` never clears, the button is the
+   fallback path: one click (or `1`) plus one Enter. Button 2 calls `disarm()` then the same clear path.
+7. **Thresholds (Open Question 1, recommended A).** Own `userConfig`: `warnAtPercent` (default 70) and `autoAtPercent`
+   (default 80, the status line's red). Not persona-config: context-guard must work in a project without antislop.
+8. **Every `run:` line is self-contained**, sources a committed fixture where one is needed, ends a final `grep -c`
+   that may print `0` with `|| true`, and runs suites only after the unit's commit.
+
+## Units
+
+| id | does | waits on |
+|----|------|----------|
+| cg-scaffold | manifest, hooks.json, stub module, README, CHANGELOG, validate.sh wiring | - |
+| cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold, OQ2 |
+| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, key), `writer.test.ts` | cg-consume, S2 (fork) |
+| cg-button | band, `press1`/`press2`, `/handoff` command, `band.test.tsx` | cg-writer, S2 (command.run, isWorking) |
+| cg-threshold | `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button, S2 (measure), OQ1 |
+
+Contracts now: `docs/plans/context-guard/contracts/cg-scaffold.md`, `docs/plans/context-guard/contracts/cg-consume.md`.
+cg-writer, cg-button and cg-threshold are written after S2 is recorded, because their API calls depend on it.
+
+## Owner actions
+
+- **S2** (before cg-writer): the throwaway plugin in `docs/plans/context-guard/spike-result.md`, under
+  `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1`, classic renderer and then `/tui fullscreen`. Records: does `command.run`
+  clear; does `prompt.fill` put `/clear`; `model.fork` result and time; `session.measure` `context` shape;
+  `e.props.isWorking`; click vs hotkey per renderer; two `--plugin-dir` flags together; both SessionStart(clear) hooks run.
+- **Launch** once built: `cd /home/sebas/AntiSlop && CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude --plugin-dir
+  /home/sebas/AntiSlop/context-guard --plugin-dir /home/sebas/AntiSlop`, then `/tui fullscreen` for clicks. The second
+  flag keeps the typed fallback: the installed antislop 0.31.155 has no Job 9 and no `/antislop:handoff-clear`.
+
+## Waves
+
+Serial (each unit depends on the previous); wave-proof verdict in the coordinator report.
+- W1: cg-scaffold. W2: cg-consume. W3: cg-writer. W4: cg-button. W5: cg-threshold.
+
+## Open Questions
+
+1. **Threshold source.** (A, recommended) own `userConfig` `warnAtPercent` 70 and `autoAtPercent` 80, works without
+   antislop; (B) read `.claude/persona-config.json` `.statusline` (per-model yellow as warn, `redAtPercent` as auto)
+   when present, else A's defaults; (C) warn only, no auto-write.
+2. **Interop rule for one `/clear`.** (A, recommended) the typed `next.md` wins when pending or just consumed, and the
+   button sets an older pending `next.md` aside before arming (Decision 5; antislop unchanged); (B) the armed
+   generation wins, which needs a change to antislop's Job 9; (C) the button refuses (toast) while a `next.md` is pending.
+3. **Status-line hint** (`bin/statusline.sh` prints ` | ctrl+x h handoff`, but no key is bound now). (A, recommended)
+   a later one-line config change sets this repo's `.statusline.handoffKey` to `1` (hint ` | 1 handoff`), no code
+   change; (B) a unit rewords the hint to `press 1: handoff`; (C) set `handoffKey` to `""` and hide it.
+
+## Scribe update hint
+
+After cg-consume: `CONTEXT.md` gains **armed generation** (the handoff `consume-handoff.sh` will deliver on the next
+`/clear`) and **context-guard store**; **session handoff** gains a dated line that two stores exist and Decision 5's
+rule picks one per `/clear`.
