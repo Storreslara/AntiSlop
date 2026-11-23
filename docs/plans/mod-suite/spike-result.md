@@ -13,8 +13,8 @@ Record below: Claude Code version, the three replies, and exactly one verdict li
 `verdict: proceed` = all 3 trials echoed `S0-TOKEN-7f3a`.
 `verdict: revise` = any trial did not.
 
-Claude Code version:
-Trial 1:
-Trial 2:
-Trial 3:
-verdict: pending
+Claude Code version: 2.1.330 (Claude Code)
+Trial 1: echoed S0-TOKEN-7f3a (owner paste)
+Trial 2: echoed S0-TOKEN-7f3a (owner report)
+Trial 3: echoed S0-TOKEN-7f3a (owner report)
+verdict: proceed
