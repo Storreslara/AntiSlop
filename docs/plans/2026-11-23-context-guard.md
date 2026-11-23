@@ -107,7 +107,9 @@ cg-writer, cg-button and cg-threshold are written after S2 is recorded, because 
 
 ## Waves
 
-Serial (each unit depends on the previous); wave-proof verdict in the coordinator report.
+Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
+(325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
+`context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
 - W1: cg-scaffold. W2: cg-consume. W3: cg-writer. W4: cg-button. W5: cg-threshold.
 
 ## Open Questions
