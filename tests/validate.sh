@@ -1669,6 +1669,15 @@ else
 fi
 
 echo
+echo "== tests/handoff-clear-command.test.sh: the handoff-clear command writes the handoff and tells the user to clear =="
+if bash tests/handoff-clear-command.test.sh; then
+  echo "OK   tests/handoff-clear-command.test.sh"
+else
+  echo "FAIL tests/handoff-clear-command.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/wave-join.test.sh: the join step merges checked branches and nothing else =="
 if bash tests/wave-join.test.sh; then
   echo "OK   tests/wave-join.test.sh"
