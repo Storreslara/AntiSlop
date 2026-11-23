@@ -4,7 +4,7 @@ Live checks the automated tests cannot cover. Run each in a real Claude Code ses
 
 ## Launch
 
-1. `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude --plugin-dir context-guard` in a git project.
+1. `cd /home/sebas/AntiSlop && CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude --plugin-dir /home/sebas/AntiSlop/context-guard --plugin-dir /home/sebas/AntiSlop`.
 2. Expect the band above the prompt to show one button, "New session with handoff", and no startup toast error.
 
 Result:
@@ -33,8 +33,12 @@ Result:
 
 ## Partial-move notice
 
-1. Make the archive step of the consumed handoff fail partway (for example, make the archive directory read-only after the first file moves) and run `/clear`.
-2. Expect a `systemMessage` notice that the handoff was partially archived, nothing loaded, and `armed` emptied.
+This is a known hard step. Manual setup:
+
+1. Run `/cg-handoff` (it arms, no clear).
+2. In `~/.claude/handoffs/<project-key>/`, replace `handoff-<gen>.md` with a non-empty directory of that name, and create an empty file `consumed/handoff-<gen>.md`.
+3. Run `/clear`: the md move fails.
+4. Expect a `systemMessage` notice that the handoff was partially archived, nothing loaded, and `armed` emptied.
 
 Result:
 

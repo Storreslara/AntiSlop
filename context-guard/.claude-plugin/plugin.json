@@ -1,22 +1,8 @@
 {
   "name": "context-guard",
   "version": "0.1.0",
-  "description": "Warns when the context window fills up and offers a one-click handoff and clear.",
+  "description": "Adds a \"New session with handoff\" button and a /cg-handoff [disarm] command that write a handoff document and clear, and a SessionStart(clear) consumer that loads it once.",
   "author": {
     "name": "AntiSlop"
-  },
-  "userConfig": {
-    "warnAtPercent": {
-      "type": "number",
-      "title": "Warn at percent",
-      "description": "Context percent at which the handoff button appears.",
-      "default": 70
-    },
-    "autoAtPercent": {
-      "type": "number",
-      "title": "Auto at percent",
-      "description": "Context percent at which the handoff runs by itself.",
-      "default": 80
-    }
   }
 }
