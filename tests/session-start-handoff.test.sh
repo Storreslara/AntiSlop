@@ -33,6 +33,11 @@ run clear
 ok "second clear: exit 0" "$rc" 0
 ok "second clear: nothing loaded" "$(grep -c HX-7 "$d/o" || true)" 0
 
+fresh; run clear; printf 'HX-8\n' > "$d/.claude/handoff/next.md"; run clear
+ok "two clears: two consumed files" "$(consumed)" 2
+ok "two clears: both kept" "$(cat "$d"/.claude/handoff/consumed/*.md | grep -cE 'HX-[78]' || true)" 2
+ok "consumed name has random suffix" "$(ls "$d/.claude/handoff/consumed" | grep -cE '^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}\.md$' || true)" 2
+
 fresh; chmod u-w "$d/.claude/handoff"; run clear; chmod u+w "$d/.claude/handoff"
 ok "failed move: exit 0" "$rc" 0
 ok "failed move: not loaded" "$(grep -c HX-7 "$d/o" || true)" 0

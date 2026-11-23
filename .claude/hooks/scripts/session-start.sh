@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart. Four jobs, all no-ops if this project never ran
+# SessionStart. Its jobs (each marked "# Job N:" below) are all no-ops if this project never ran
 # install-antislop (no persona-config.json):
 #  1) Record this session's starting HEAD sha, so stop-gate.sh can tell
 #     whether commits happened this session even when the tree ends clean.
@@ -194,8 +194,9 @@ fi
 # so the handoff can never load twice. Never fails the session start.
 handoff_next="${dot}/handoff/next.md"
 if [ "$source_type" = "clear" ] && [ -f "$handoff_next" ]; then
-  handoff_moved="${dot}/handoff/consumed/$(date -u +%Y%m%dT%H%M%SZ).md"
-  if mkdir -p "${dot}/handoff/consumed" 2>/dev/null && mv "$handoff_next" "$handoff_moved" 2>/dev/null; then
+  if mkdir -p "${dot}/handoff/consumed" 2>/dev/null \
+    && handoff_moved="$(mktemp "${dot}/handoff/consumed/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.md" 2>/dev/null)" \
+    && mv -f "$handoff_next" "$handoff_moved" 2>/dev/null; then
     handoff_text="$(cat "$handoff_moved" 2>/dev/null || true)"
     [ -z "$handoff_text" ] || context_parts+=("session handoff:
 ${handoff_text}")
