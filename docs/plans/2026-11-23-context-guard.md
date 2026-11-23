@@ -96,6 +96,12 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 Contracts now: `docs/plans/context-guard/contracts/cg-hint-off.md`, `docs/plans/context-guard/contracts/cg-scaffold.md`, `docs/plans/context-guard/contracts/cg-consume.md`.
 cg-writer, cg-button and cg-threshold are written after S2 is recorded, because their API calls depend on it.
 
+cg-scaffold contract defect (2026-11-23, pre-review, no `.fail`): criterion 5 grepped `tests/validate.sh` stdout, which is
+quiet by default (`Counts:` and `Full log:` only). `docs/plans/context-guard/contracts/cg-scaffold-fix1.md` reruns it with
+`ANTISLOP_VALIDATE_VERBOSE=1` and adds a block-only mutation criterion; the writer's ec4ee3fe stands. Rule for later
+contracts: a criterion that reads validate.sh output sets `ANTISLOP_VALIDATE_VERBOSE=1`; one that needs only the exit
+code may stay quiet; every full run carries the 600000 ms timeout (a run takes about 4 minutes).
+
 ## Owner actions
 
 - **S2** (before cg-writer): the throwaway plugin in `docs/plans/context-guard/spike-result.md`, under
