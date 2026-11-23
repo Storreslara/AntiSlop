@@ -12,7 +12,7 @@ mkdir -p "$P/.claude/handoff"; echo '{}' > "$P/.claude/persona-config.json"; : >
 ST="$HOME/.claude/handoffs/$(printf '%s' "$P" | sed 's/[^A-Za-z0-9]/-/g')"; mkdir -p "$ST"
 arm(){ printf '{"gen":"%s","summary":"%s"}\n' "$1" "$2" > "$ST/handoff-$1.json"; printf '# %s\n' "$2" > "$ST/handoff-$1.md"; printf '%s\n' "$1" > "$ST/armed"; }
 typed(){ printf '## Work completed\n%s\n' "$1" > "$P/.claude/handoff/next.md"; [ -z "${2:-}" ] || touch -d '-1 hour' "$P/.claude/handoff/next.md"; }
-cg(){ printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s","cwd":"%s"}' "$1" "$P" | (cd "$P" && PATH="${2:+$2:}$PATH" CLAUDE_PROJECT_DIR=$P bash "$R/context-guard/hooks/consume-handoff.sh") >> "$P/out" 2>/dev/null; rc=$?; }
+cg(){ printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s","cwd":"%s"}' "$1" "$P" | (cd "$P" && PATH="${2:+$2:}$PATH" CLAUDE_PROJECT_DIR=$P bash "${CG_HOOK:-$R/context-guard/hooks/consume-handoff.sh}") >> "$P/out" 2>/dev/null; rc=$?; }
 as(){ printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s","cwd":"%s"}' "$1" "$P" | (cd "$P" && CLAUDE_PROJECT_DIR=$P bash "$R/hooks/scripts/session-start.sh") >> "$P/out" 2>/dev/null; rc=$?; }
 both(){ if [ "$1" = cg-first ]; then cg clear; as clear; else as clear; cg clear; fi; }
 loads(){ echo $(( $(grep -c 'HX-7' "$P/out") + $(grep -c 'CG-7' "$P/out") )); }

@@ -89,7 +89,8 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 | cg-hint-off | hide the status-line hint (`.statusline.handoffKey` = `""`) | - |
 | cg-scaffold | manifest, hooks.json, stub module, README, CHANGELOG, validate.sh wiring | cg-hint-off |
 | cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold |
-| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, key), `writer.test.ts` | cg-consume, S2 (fork) |
+| cg-consume-harden | ignore symlinks in the store; user-visible `systemMessage` on a partial move | cg-consume |
+| cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, key), `writer.test.ts` | cg-consume-harden, S2 (fork) |
 | cg-button | band, `press1`/`press2`, `/handoff` command, `band.test.tsx` | cg-writer, S2 (command.run, isWorking) |
 | cg-threshold | `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button, S2 (measure) |
 
@@ -101,6 +102,21 @@ quiet by default (`Counts:` and `Full log:` only). `docs/plans/context-guard/con
 `ANTISLOP_VALIDATE_VERBOSE=1` and adds a block-only mutation criterion; the writer's ec4ee3fe stands. Rule for later
 contracts: a criterion that reads validate.sh output sets `ANTISLOP_VALIDATE_VERBOSE=1`; one that needs only the exit
 code may stay quiet; every full run carries the 600000 ms timeout (a run takes about 4 minutes).
+
+cg-consume PASS notes (`.claude/reviewed/cg-consume.pass`, 2026-11-23). Hardened by cg-consume-harden (owner): symlinks
+in the store, and the silent drop on a partial move (now a `systemMessage`, the hook schema's user-visible field; verified
+in the 2.1.330 binary, not yet seen live). Recorded as notes, no unit:
+- cg-consume criterion 2's mutation line is wrong: with `: > armed` removed it prints `1`, not `2` (the JSON already
+  moved, so `[ -s "$json" ]` exits). Fix that line to "→ criterion 1's armed bytes `3`" if the contract is reused.
+- No test covers the generation-name guard (`../x`, `a/b`, `$(id)` all load nothing; deleting the guard passes every check).
+- `tr -d '[:space:]'` strips inner spaces (`g 1` loads `g1`); harmless, only well-formed names in the store match.
+- A missing store prints a bash redirection error on stderr (exit still 0).
+- An unlistable (mode 300) `.claude/handoff/consumed/` hides Job 9's archive from the glob: 2 loads in a contrived setup.
+- An empty typed `next.md` plus an armed generation gives 0 loads (`-e` yields, Job 9 skips empty text); `-s` would fix.
+- `stat -c` is GNU-only; under BSD the hook yields whenever any consumed file exists (no double load, a dropped handoff).
+- The fixture and tests leave their mktemp dirs under /tmp.
+- Fixtures: `consume-fixture.sh` gained a `CG_HOOK` override (default unchanged) so tests can run a mutated copy;
+  `hf.sh` adds outside files and an md-only failing `mv` shim for cg-consume-harden.
 
 ## Owner actions
 
@@ -117,7 +133,7 @@ code may stay quiet; every full run carries the 600000 ms timeout (a run takes a
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume. W3: cg-writer. W4: cg-button. W5: cg-threshold.
+- W0: cg-hint-off. W1: cg-scaffold. W2: cg-consume (PASS 4ee4c05b). W2b: cg-consume-harden. W3: cg-writer. W4: cg-button. W5: cg-threshold.
 
 ## Open Questions
 
