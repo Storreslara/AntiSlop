@@ -62,7 +62,7 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
    `{ ok, reason, degraded, path }`; any failure before arming leaves `armed` unchanged.
 4. **Delivered once.** `consume-handoff.sh`, on `source == "clear"` only: read `armed`; move both files to `consumed/`;
    only if the move succeeded, empty `armed` and emit the JSON as `additionalContext`. Always exit 0.
-5. **Interop rule (Open Question 2, recommended A): the typed handoff wins a tie, so one `/clear` loads one handoff.**
+5. **Interop rule (OQ2 = A, owner 2026-11-23): the typed handoff wins a tie, so one `/clear` loads one handoff.**
    Antislop's Job 9 is unchanged and always loads a pending `next.md`; both SessionStart(clear) hooks may run in
    either order or at once. So `consume-handoff.sh` yields (moves the generation to `superseded/`, empties `armed`,
    emits nothing) when `.claude/handoff/next.md` exists, or when a file in `.claude/handoff/consumed/` has a ctime
@@ -77,7 +77,7 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
    `$.command.run({ command: 'clear' })`, on a throw `$.prompt.fill({ text: '/clear' })` plus a toast "Press Enter to
    start the new session"; `busy = false` in `finally`. If S2 shows `command.run` never clears, the button is the
    fallback path: one click (or `1`) plus one Enter. Button 2 calls `disarm()` then the same clear path.
-7. **Thresholds (Open Question 1, recommended A).** Own `userConfig`: `warnAtPercent` (default 70) and `autoAtPercent`
+7. **Thresholds (OQ1 = A, owner 2026-11-23).** Own `userConfig`: `warnAtPercent` (default 70) and `autoAtPercent`
    (default 80, the status line's red). Not persona-config: context-guard must work in a project without antislop.
 8. **Every `run:` line is self-contained**, sources a committed fixture where one is needed, ends a final `grep -c`
    that may print `0` with `|| true`, and runs suites only after the unit's commit.
@@ -87,10 +87,10 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 | id | does | waits on |
 |----|------|----------|
 | cg-scaffold | manifest, hooks.json, stub module, README, CHANGELOG, validate.sh wiring | - |
-| cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold, OQ2 |
+| cg-consume | `consume-handoff.sh`, `consume-handoff.test.sh`, `interop.test.sh` | cg-scaffold |
 | cg-writer | `hooks/handoff.ts` (`writeHandoff`, `serial`, `disarm`, key), `writer.test.ts` | cg-consume, S2 (fork) |
 | cg-button | band, `press1`/`press2`, `/handoff` command, `band.test.tsx` | cg-writer, S2 (command.run, isWorking) |
-| cg-threshold | `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button, S2 (measure), OQ1 |
+| cg-threshold | `session.measure` warn and auto, `MANUAL-ACCEPTANCE.md` | cg-button, S2 (measure) |
 
 Contracts now: `docs/plans/context-guard/contracts/cg-scaffold.md`, `docs/plans/context-guard/contracts/cg-consume.md`.
 cg-writer, cg-button and cg-threshold are written after S2 is recorded, because their API calls depend on it.
@@ -110,19 +110,18 @@ cg-writer, cg-button and cg-threshold are written after S2 is recorded, because 
 Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on cg-scaffold and cg-consume
 (325e7db6): exit 1, `proof: fail release-file cg-scaffold CHANGELOG.md`, `proof: fail lane`, write overlaps on
 `context-guard/CHANGELOG.md` and `context-guard/hooks/consume-handoff.sh`, `proof: fail order cg-scaffold->cg-consume`.
-- W1: cg-scaffold. W2: cg-consume. W3: cg-writer. W4: cg-button. W5: cg-threshold.
+- W0: cg-hint-off (owner-dispatched, small lane). W1: cg-scaffold. W2: cg-consume. W3: cg-writer. W4: cg-button. W5: cg-threshold.
 
 ## Open Questions
 
-1. **Threshold source.** (A, recommended) own `userConfig` `warnAtPercent` 70 and `autoAtPercent` 80, works without
-   antislop; (B) read `.claude/persona-config.json` `.statusline` (per-model yellow as warn, `redAtPercent` as auto)
-   when present, else A's defaults; (C) warn only, no auto-write.
-2. **Interop rule for one `/clear`.** (A, recommended) the typed `next.md` wins when pending or just consumed, and the
-   button sets an older pending `next.md` aside before arming (Decision 5; antislop unchanged); (B) the armed
-   generation wins, which needs a change to antislop's Job 9; (C) the button refuses (toast) while a `next.md` is pending.
-3. **Status-line hint** (`bin/statusline.sh` prints ` | ctrl+x h handoff`, but no key is bound now). (A, recommended)
-   a later one-line config change sets this repo's `.statusline.handoffKey` to `1` (hint ` | 1 handoff`), no code
-   change; (B) a unit rewords the hint to `press 1: handoff`; (C) set `handoffKey` to `""` and hide it.
+None open. Answered by the owner 2026-11-23:
+1. Threshold source = A: own `userConfig` `warnAtPercent` 70 and `autoAtPercent` 80; persona-config is never read
+   (Decision 7; cg-scaffold already carries these defaults).
+2. Interop rule = A: the typed handoff wins; the button sets an older pending `next.md` aside in
+   `.claude/handoff/superseded/` before arming; Job 9 unchanged (Decision 5; cg-consume already uses it).
+3. Status-line hint = C: hidden. Unit **cg-hint-off** (small lane, no contract, dispatched by the coordinator) sets
+   `.statusline.handoffKey` to `""` in `.claude/persona-config.json`. It runs first, before cg-scaffold; no
+   context-guard unit touches that file.
 
 ## Scribe update hint
 
