@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { BUDGET, GOAL_CAP, HEADINGS, NEXT_CAP, SUMMARY_CAP, TRUNCATED, boundFacts, capSummary, fitBudget, latest, markShas, parsePointer, parseSummary, passHeader, passWins, renderMd, scrub, scrubDeep, shaTokens, unitVerdict, unknown } from '../hooks/doc'
+import { BUDGET, CONFLICT, GOAL_CAP, HEADINGS, NEXT_CAP, SUMMARY_CAP, TRUNCATED, boundFacts, commitOf, countKey, capSummary, fitBudget, latest, markShas, parsePointer, parseSummary, passHeader, passWins, renderMd, scrub, scrubDeep, shaTokens, unitVerdict, unknown } from '../hooks/doc'
 
 const mk = (over: any = {}) => ({
   schema: 'context-guard-handoff/1', gen: 'g1', created: '2026-11-23T17:15:02Z', source: 'button', project: '/p', degraded: false, reason: '',
@@ -48,10 +48,16 @@ describe('doc', () => {
     const pass = 'PASS u 2026-01-02T00:00:00Z commit: abc1234\n\nPASS stands; FAIL none\n'
     const fail = 'FAIL u 2026-01-01T00:00:00Z\n\nFAIL — unit u.\nFAIL u 2026-03-01T00:00:00Z quoted\n'
     expect(unitVerdict('u', pass, fail)).toEqual(['u', 'PASS', 'abc1234'])
-    expect(unitVerdict('u', pass, fail + 'FAIL u 2026-01-03T00:00:00Z\n')).toEqual(['u', 'FAIL', ''])
+    expect(unitVerdict('u', pass, fail + 'FAIL u 2026-01-03T00:00:00Z\n')).toEqual(['u', CONFLICT('u'), ''])
+    expect(unitVerdict('u', pass + 'fixes 2026-01-03T00:00:00Z', fail + 'FAIL u 2026-01-03T00:00:00Z\n')).toEqual(['u', 'PASS', 'abc1234'])
+    expect(unitVerdict('u', '', fail)).toEqual(['u', 'FAIL', ''])
     expect(unitVerdict('u', '', '')).toEqual(['u', 'open', ''])
     expect(unitVerdict('u', '', 'FAIL — unit u.\n')).toEqual(['u', 'unknown (unparseable marker)', ''])
     expect(unitVerdict('u', 'PASS stands\n', '')).toEqual(['u', 'unknown (unparseable marker)', ''])
+  })
+  test('commitOf reads the field after the timestamp, countKey folds conflicting and unknown', () => {
+    expect([commitOf('PASS u T commit: abcdef1234 x'), commitOf('PASS u T commit: none x commit: abcdef1 '), commitOf('PASS u T x')]).toEqual(['abcdef1', '', ''])
+    expect([countKey(CONFLICT('u')), countKey(unknown('x')), countKey('FAIL')]).toEqual(['conflicting', 'unknown', 'FAIL'])
   })
   test('parsePointer accepts one session= plan= unit= line under docs/plans only', () => {
     expect(parsePointer('session=s plan=docs/plans/p unit=a\n')).toEqual({ session: 's', path: 'docs/plans/p', unit: 'a' })
@@ -100,6 +106,10 @@ describe('doc', () => {
     const facts = { ...mk().facts, pendingReview: 3, wip: 2, plan, dirty: unknown('git exit 128'), unreadable: ['dirty'] }
     const out = renderMd(mk({ facts, warnings: ['w1'] }))
     for (const t of ['READ-FIRST', 'Pending review: 3. WIP sentinels: 2.', 'Units (1 PASS, 0 FAIL, 1 open): u1 PASS abc1234; u2 open', 'Uncommitted: unknown (git exit 128).', 'Unreadable: dirty (git exit 128)', 'Warnings: w1']) expect(out).toContain(t)
+  })
+  test('renderMd lists conflicting and unknown counts only when non-zero', () => {
+    const plan = { path: 'p', unit: 'u1', counts: { PASS: 0, FAIL: 0, open: 0, conflicting: 2, unknown: 1 }, units: [], hidden: 0 }
+    expect(renderMd(mk({ facts: { ...mk().facts, plan } }))).toContain('Units (0 PASS, 0 FAIL, 0 open, 2 conflicting, 1 unknown):')
   })
   test('renderMd of a degraded handoff replaces the summary and keeps the facts', () => {
     const out = renderMd(mk({ degraded: true, reason: 'timeout', summary: null }))

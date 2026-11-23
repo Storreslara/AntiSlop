@@ -13,6 +13,10 @@ export const NOT_FOUND = ' [not found in git]'
 export const TRUNCATED = ' [truncated]'
 export const unknown = (reason: string): string => `unknown (${reason})`
 export const passWins = (p: string, f: string): boolean => p !== '' && (f === '' || Date.parse(p) > Date.parse(f))
+export const CONFLICT = (id: string): string => `conflicting (PASS and FAIL markers disagree; see .claude/reviewed/${id}.*)`
+export const countKey = (s: string): string => (s.startsWith('conflicting (') ? 'conflicting' : s.startsWith('unknown (') ? 'unknown' : s)
+export const commitOf = (first: string): string => (first.match(/^PASS \S+ \S+ commit: ([0-9a-f]{7,40})(?= |$)/)?.[1] ?? '').slice(0, 7)
+const realTs = (t: string): boolean => !Number.isNaN(Date.parse(t)) && new Date(t).toISOString().slice(0, 19) === t.slice(0, 19)
 const TS = '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z'
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const passRe = (id: string): RegExp => new RegExp(`^PASS ${esc(id)} (${TS})( .*)?$`)
@@ -22,15 +26,19 @@ export const latest = (xs: string[]): string => xs.sort((a, b) => Date.parse(a) 
 export function passHeader(id: string, text: string): { ts: string; commit: string } | null {
   const first = text.split('\n')[0] ?? ''
   const m = first.match(passRe(id))
-  return m ? { ts: m[1], commit: (first.match(/ commit: ([0-9a-f]{7,40})(?= |$)/)?.[1] ?? '').slice(0, 7) } : null
+  return m && realTs(m[1]) ? { ts: m[1], commit: commitOf(first) } : null
 }
 
 export function unitVerdict(id: string, pass: string, fail: string): string[] {
   const p = passHeader(id, pass)
-  const fails = [...fail.matchAll(failRe(id))].map(m => m[1])
+  const fails = [...fail.matchAll(failRe(id))].map(m => m[1]).filter(realTs)
   if ((pass.trim() && !p) || (fail.trim() && !fails.length)) return [id, unknown('unparseable marker'), '']
   const f = latest(fails)
   if (p && passWins(p.ts, f)) return [id, 'PASS', p.commit]
+  if (p && f) {
+    if (pass.includes(f)) return [id, 'PASS', p.commit]
+    return [id, CONFLICT(id), '']
+  }
   return [id, f ? 'FAIL' : 'open', '']
 }
 
@@ -140,8 +148,11 @@ const cap = (s: any): any => (typeof s === 'string' && s.length > ITEM_CAP ? s.s
 
 function boundPlan(p: any, k: number, warns: string[]): any {
   if (!Array.isArray(p.units)) return { ...p, path: cap(p.path), unit: cap(p.unit) }
-  const counts = { PASS: 0, FAIL: 0, open: 0 }
-  for (const u of p.units) if (u[1] in counts) counts[u[1] as keyof typeof counts]++
+  const counts: Record<string, number> = { PASS: 0, FAIL: 0, open: 0 }
+  for (const u of p.units) {
+    const k = countKey(u[1])
+    if (k in counts || k === 'conflicting' || k === 'unknown') counts[k] = (counts[k] ?? 0) + 1
+  }
   const all = p.units.length <= UNITS_LIST_ALL
   const shown = all ? p.units : p.units.filter((u: string[]) => u[1] !== 'PASS').slice(0, Math.floor(UNITS_SHOWN / k))
   if (!all) warns.push(`trimmed plan units ${p.units.length} to ${shown.length}`)
@@ -206,7 +217,7 @@ function planLine(p: any): string {
   const head = `${p.path} (unit ${p.unit}).`
   if (!Array.isArray(p.units)) return `${head} Units: ${p.units}`
   const units = p.units.map((u: string[]) => `${u[0]} ${u[1]}${u[2] ? ' ' + u[2] : ''}`)
-  return `${head} Units (${p.counts.PASS} PASS, ${p.counts.FAIL} FAIL, ${p.counts.open} open): ${line(units)}${p.hidden ? ` (+${p.hidden} more)` : ''}`
+  return `${head} Units (${p.counts.PASS} PASS, ${p.counts.FAIL} FAIL, ${p.counts.open} open${p.counts.conflicting ? `, ${p.counts.conflicting} conflicting` : ''}${p.counts.unknown ? `, ${p.counts.unknown} unknown` : ''}): ${line(units)}${p.hidden ? ` (+${p.hidden} more)` : ''}`
 }
 
 function factLines(f: any): string[] {
