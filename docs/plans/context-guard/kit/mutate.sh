@@ -23,3 +23,5 @@ case "$1" in
     m 's/if (!r.ok)/if (false)/' 'a failed write toasts the reason and does not clear' press.ts $B ;;
   *) echo "unknown unit $1"; exit 2 ;;
 esac
+# Every mutant caught leaves stdout empty; never leak the last `&&` status.
+exit 0

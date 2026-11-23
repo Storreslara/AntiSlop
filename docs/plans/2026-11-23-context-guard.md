@@ -124,8 +124,10 @@ in this repo with its own manifest, launched with `--plugin-dir`; antislop's typ
 | cg-threshold | DROPPED 2026-11-23 (D10) | - |
 
 Contracts: `docs/plans/context-guard/contracts/<id>.md` for each live unit, plus `cg-scaffold-fix1.md` and
-`cg-writer-fix1.md`. Status 2026-11-23: cg-hint-off, cg-scaffold, cg-consume, cg-consume-harden PASS; cg-writer FAIL
-(fix1 to dispatch); cg-handoff-doc and cg-button not dispatched. cg-handoff-doc edits `handoff.ts` too, so it is
+`cg-writer-fix1.md`. Status 2026-11-23: cg-hint-off, cg-scaffold, cg-consume, cg-consume-harden PASS; cg-writer PASS
+at fada4b90 (after fix1); cg-handoff-doc builds on fada4b90 but is NOT dispatched until the owner confirms
+`docs/plans/context-guard/handoff-example.md` as the target; cg-button follows it. `kit/mutate.sh` now ends in
+`exit 0` (cg-writer PASS note: it leaked the last `m … && echo` status, exit 1 with every mutant caught). cg-handoff-doc edits `handoff.ts` too, so it is
 dispatched only after cg-writer-fix1 PASSes, on that final commit; its criteria assume the caller-side `serial`, the
 `no project directory` guard and the `/handoff` texts. It retires two writer acceptance tests (free-form summary, `git`
 field); `kit/accept.sh` drops them from that unit on.
@@ -183,8 +185,9 @@ Serial (each unit depends on the previous). `bash .claude/bin/wave-proof.sh` on 
 
 ## Open Questions
 
-Earlier OQ1-3 answered 2026-11-23 (thresholds A, now dropped; interop A; hint hidden by cg-hint-off). New, for the
-handoff document (cg-handoff-doc follows the recommended defaults until answered):
+None open. Earlier OQ1-3 answered 2026-11-23 (thresholds A, now dropped; interop A; hint hidden by cg-hint-off).
+The handoff-document questions below were answered by the owner on 2026-11-23, all A (the recommended defaults, so
+D9 and cg-handoff-doc stand as written): length A, user's words A, verify A. Kept for the record:
 1. **Length.** (A, recommended) summary at most 4,000 chars asked, 6,000 enforced; injected JSON at most 9,000;
    (B) tighter, 2,000 asked / 3,000 enforced / 5,000 injected (context-rot evidence favours short, but less detail
    survives); (C) looser, 6,000 asked / 8,000 enforced / 9,500 injected.
