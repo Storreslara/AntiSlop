@@ -17,3 +17,4 @@
 - [Worktree hooks are blind](project_worktree_hooks_blind.md) — isolation-worktree agents: base origin/master, hooks judge the main clone, path gates silently allow; replay, never infer.
 - [Techniques](TECHNIQUES.md) — how-to notes (bash, gates, tests); grep it by keyword before solving a mechanics problem
 - [Archive](ARCHIVE.md) — closed-plan and project notes; grep it before concluding none exists
+- [Persona-prose units never wave](project_persona_prose_units_never_wave.md) — 9 omnibus pin tests read every agents/*.md; any two persona units fail test-read
