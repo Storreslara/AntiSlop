@@ -607,14 +607,17 @@ _Avoid_: current plan, active plan
   and from the WIP sentinel, which marks work in progress rather than a session
   boundary.
   Dated 2026-11-23: a second store exists, the context-guard plugin's
-  handoff documents. A `/clear` loads one of the two, never both: the typed
-  note wins, and the other is moved aside rather than loaded. The
-  [[handoff document]] is the context-guard form of this note.
+  handoff documents. A `/clear` loads one of the two, never both, and the
+  newest write wins. A typed note written after a context-guard write loads,
+  and the armed document is moved to the store's `superseded/`. A context-guard
+  write after a typed note loads, and the typed note is moved to
+  `.claude/handoff/superseded/<gen>.md`. The [[handoff document]] is the
+  context-guard form of this note.
 _Avoid_: handoff note, resume file
 
 **handoff document**:
 (units cg-writer and cg-handoff-doc, 2026-11-23) — the file the context-guard
-  plugin writes for a [[session handoff]]: the `/handoff` command and the "New
+  plugin writes for a [[session handoff]]: the `/cg-handoff` command and the "New
   session with handoff" button write it, and the next `/clear` loads it once.
   It has two parts, kept apart and labelled. The **facts** are collected by code
   (branch, commit, working-tree status, diff stat, recent commits, each unit's
