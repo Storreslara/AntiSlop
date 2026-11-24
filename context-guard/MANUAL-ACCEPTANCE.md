@@ -44,8 +44,9 @@ Result:
 
 ## Interop with antislop Job 9
 
-1. With antislop installed, run `/cg-handoff` (it arms, no clear), then `/antislop:handoff-clear` to leave an antislop typed handoff pending, then `/clear`. The button is no use here: it clears at once and sets a pending `next.md` aside.
-2. Expect context-guard to yield to the typed handoff, and to deliver nothing twice. Repeat with an antislop consumed handoff present instead.
+1. (a) With antislop installed, run `/antislop:handoff-clear` to leave a typed note, then `/cg-handoff`, then `/clear`. Expect the context-guard handoff loads, and the typed note sits in `.claude/handoff/superseded/<gen>.md`.
+2. (b) Run `/cg-handoff`, then `/antislop:handoff-clear`, then `/clear`. Expect the typed handoff loads, and the generation goes to the store's `superseded/`.
+3. Expect exactly one handoff delivered either way. The button is no use here: it clears at once.
 
 Result:
 

@@ -1,7 +1,7 @@
 {
   "name": "context-guard",
   "version": "0.1.0",
-  "description": "A \"New session with handoff\" button that writes a handoff document and then clears the session; /cg-handoff writes one and arms it for the next /clear without clearing, and /cg-handoff disarm cancels an armed one. On the next /clear, a SessionStart hook adds the armed handoff to the new session once, unless an antislop typed handoff is pending, which wins.",
+  "description": "A \"New session with handoff\" button that writes a handoff document and then clears the session; /cg-handoff writes one and arms it for the next /clear without clearing, and /cg-handoff disarm cancels an armed one. On the next /clear, a SessionStart hook adds the handoff it armed to the new session once. The newest handoff wins: each write sets a pending .claude/handoff/next.md aside, and a next.md written later wins over it.",
   "author": {
     "name": "AntiSlop"
   }
