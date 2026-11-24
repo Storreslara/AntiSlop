@@ -71,3 +71,19 @@ none); README silent on a failed write (toast, no clear) and on hotkey `1`. **Tr
 armed one (files to `disarmed/`, `armed` emptied); the partial-move setup; the launch line; the button dims during a
 turn; no `userConfig` reader. Fix contract `cg-honest-docs-fix1.md`; the phrases live in `kit/honest-check.sh` (kit
 edit done 2026-11-23).
+
+## cg-newest-wins (2026-11-23)
+
+cg-honest-docs PASSed (b5dc3176). Its review found the docs said "unless an antislop typed handoff is pending, which
+wins", but every write (button and `/cg-handoff`, `handoff.ts` `setAsideNext`) moves a pending `next.md` aside first,
+so the rule is **newest wins** (as OQ2 = A intended). Reproduced with `consume-fixture.sh` and the real consume hook,
+both hook orders: typed, then write, then `/clear` → context-guard's loads, typed note in `.claude/handoff/superseded/`;
+write, then typed, then `/clear` → typed loads, generation to the store's `superseded/`. `kit/honest-check.sh` now
+pins the manifest exactly and checks README and MANUAL clause by clause (required facts, forbidden false words), so a
+paraphrase that keeps the facts passes (tested); all 13 reviewer mutations plus the old rule now fail it (tested;
+kit edits done 2026-11-23). Wording to fix elsewhere: plan D5's title "the typed handoff wins a tie" (read as newest
+wins); `consume-handoff.sh:2` comment "yield to a typed next.md" (true of the hook alone; out of scope, code).
+For the scribe: `CONTEXT.md:600` **session handoff** (add that a context-guard write sets a pending note aside, newest
+wins); `docs/harness-glossary.md:3692` **armed generation** and `:3696` **context-guard store** (a later typed note
+supersedes the armed generation; a write supersedes a pending note); `.claude/wiki/changelog.md:8` digest; `CONTEXT.md`
+`handoff document` entry still naming `/handoff`.
