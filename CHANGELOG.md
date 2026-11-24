@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Small units form a wave (hl-wave-small).** `bin/wave-proof.sh` no longer fails a wave for `lane` (it no longer calls `unit-size.sh`) and treats `*/CHANGELOG.md` and `*/.claude-plugin/plugin.json` as release files; `tests/wave-proof.test.sh` checks both and that `unit-bookkeeping.sh check` works from a worktree.
 - **context-guard plugin skeleton (cg-scaffold).** `context-guard/` holds the manifest (`warnAtPercent` 70, `autoAtPercent` 80), `hooks/hooks.json` (one module, one SessionStart `clear` hook), stub `register.tsx` and `consume-handoff.sh`, README, CHANGELOG and a scaffold test; `tests/validate.sh` runs `claude plugin validate` and `claude plugin test` on it, or prints SKIP without a `claude` binary.
 - **Handoff hook failure-path tests (v2-hook-tests).** `tests/session-start-handoff.test.sh` runs the hook named by `SESSION_START_HOOK` (default `hooks/scripts/session-start.sh`) and adds checks that a failing `mktemp`, a failing `mv` (PATH shims), an empty `next.md` and an unreadable `.claude/handoff` dir each load nothing and exit 0.
 - **Status line tests (v2-statusline-tests).** `tests/statusline.test.sh` runs every status line as `bash "${STATUSLINE:-bin/statusline.sh}"`, drops the broken `other session no bar` check, and adds checks for spec-only-for-pointer-session, no spec without a pointer, the handoff hint (green, yellow, red, ctx n/a, default, configured, empty and non-string key), one line with spec and hint, and worst-case width <= 80.

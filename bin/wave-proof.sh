@@ -16,7 +16,6 @@ while [ "$#" -gt 0 ]; do
 done
 [ "${#cons[@]}" -gt 0 ] || unmeasurable "no contract"
 lib="$dir/../hooks/scripts/lib/unit-scope.sh"
-[ -f "$dir/unit-size.sh" ] || unmeasurable "no unit-size.sh"
 { . "$lib"; } 2>/dev/null && declare -F us_entries us_section >/dev/null || unmeasurable "no unit-scope.sh"
 cd "$top" || unmeasurable "no top"
 git ls-files -z tests > "$W/ls" 2>/dev/null || unmeasurable "no test list"
@@ -62,15 +61,11 @@ n="${#cons[@]}"
 [ "$n" -le 3 ] || fail "width n=$n"
 cfg="${CLAUDE_PROJECT_DIR:-$top}/.claude/persona-config.json"
 [ "$(jq -r '.reviewGating.mode // empty' "$cfg" 2>/dev/null)" != off ] || fail gating-off
-heavy=0
 for i in "${!cons[@]}"; do
-  line="$(CLAUDE_PROJECT_DIR="$W/proj" bash "$dir/unit-size.sh" "${ids[$i]}" --contract "${cons[$i]}")" || unmeasurable "unit-size failed for ${ids[$i]}"
-  case "$line" in "lane: medium "*|"lane: full "*) heavy=$((heavy + 1)) ;; esac
   while IFS= read -r p; do
-    case "$p" in CHANGELOG.md|.claude-plugin/plugin.json|package.json) fail "release-file ${ids[$i]} $p" ;; esac
+    case "$p" in CHANGELOG.md|.claude-plugin/plugin.json|package.json|*/CHANGELOG.md|*/.claude-plugin/plugin.json) fail "release-file ${ids[$i]} $p" ;; esac
   done < "$W/e.$i"
 done
-[ "$heavy" -ge 2 ] || fail lane
 reg=0; for i in "${!cons[@]}"; do grep -qxF "$registry" "$W/e.$i" && reg=$((reg + 1)); done
 joined=0; for o in ${owns[@]+"${owns[@]}"}; do [ "$o" = "$registry" ] && joined=1; done
 { [ "$reg" -lt 2 ] || [ "$joined" = 1 ]; } || fail "registry $registry"

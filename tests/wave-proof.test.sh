@@ -39,13 +39,17 @@ rm .claude/persona-config.json
 
 mk s1 - src/s1/a.js; mk s2 - src/s2/a.js
 run c/s1.md c/s2.md
-want "(wp-4) lane" 1 'proof: fail lane'
-run c/u1.md c/s1.md
-want "(wp-4) one medium is too few" 1 'proof: fail lane'
+want "(hl-w1) small units form a wave" 0 'proof: pass units=s1,s2'
 
 mk r1 - $(five r1) CHANGELOG.md
 run c/r1.md c/u2.md
 want "(wp-5) release-file" 1 'proof: fail release-file r1 CHANGELOG.md'
+mk r3 - $(five r3) context-guard/CHANGELOG.md
+run c/r3.md c/u2.md
+want "(hl-w2) nested CHANGELOG" 1 'proof: fail release-file r3 context-guard/CHANGELOG.md'
+mk r4 - $(five r4) x/.claude-plugin/plugin.json
+run c/r4.md c/u2.md
+want "(hl-w3) nested plugin.json" 1 'proof: fail release-file r4 x/.claude-plugin/plugin.json'
 mk r2 - $(five r2) .claude/persona-config.json
 run c/r2.md c/u2.md
 want "(wp-5) .claude paths skipped" 0 'proof: pass units=r2,u2'
@@ -135,5 +139,27 @@ want "(wp-15) no git, no test list" 2 'proof: unmeasurable no test list'
 
 run /nonexistent.md
 want "unmeasurable missing" 2 'proof: unmeasurable missing /nonexistent.md'
+
+# (hl-w4)-(hl-w5): the small-lane check runs from a worktree, lane recorded under the main repo
+M="$(mktemp -d)"; UB="$ROOT/bin/unit-bookkeeping.sh"
+gm() { git -c user.email=t@t -c user.name=t "$@"; }
+( cd "$M" && git init -q . && gm commit -q --allow-empty -m base && mkdir -p .claude/bookkeeping \
+  && printf '.claude/*\n' > .gitignore && git add .gitignore && gm commit -q -m ignore \
+  && printf 'lane: small files=1 reason=paths\n' > .claude/bookkeeping/uw.lane \
+  && git worktree add -q "$M-wt" -b uw >/dev/null 2>&1 )
+WB="$(git -C "$M" rev-parse HEAD)"
+printf 'x\n' > "$M-wt/a.txt"; git -C "$M-wt" add a.txt; gm -C "$M-wt" commit -q -m 'feat(uw): a'
+cat > "$M-pre" <<'STUB'
+#!/usr/bin/env bash
+echo 'precheck: result=pass unit=uw range=a..b fails=0 deferred=0 judge=0'
+echo 'size: files=1 lines=1 binary=0'
+echo 'criterion 1: pass exit=0'
+STUB
+printf '## Affected files\n- `a.txt`\n\n## Acceptance criteria\n1. run: `true`\n' > "$M-c.md"
+wk() { (cd "$M-wt" && CLAUDE_PROJECT_DIR="$M" UB_PRECHECK="$M-pre" bash "$UB" check uw "$WB" --contract "$M-c.md" | head -n1); }
+got="$(wk)"; case "$got" in "check: pass unit=uw "*) ok "(hl-w4) worktree check passes";; *) bad "(hl-w4): $got";; esac
+echo y > "$M-wt/b.txt"
+got="$(wk)"; [ "$got" = 'check: fail unit=uw reason=uncommitted' ] && ok "(hl-w5) worktree dirt fails" || bad "(hl-w5): $got"
+git -C "$M" worktree remove --force "$M-wt" 2>/dev/null; rm -rf "$M" "$M-wt" "$M-pre" "$M-c.md"
 
 [ "$failures" -eq 0 ] || exit 1
