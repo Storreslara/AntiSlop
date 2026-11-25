@@ -212,7 +212,20 @@ the size class of a unit of work, `small`, `medium` or `full`, computed by
   `.claude/bookkeeping/<unit>.lane`. A unit is small when it touches 4 files or
   fewer, all measurable, none on a sensitive path, and has no recorded FAIL.
   Only the small lane skips the reviewer. The orchestrator may move a unit to a
-  heavier lane, never a lighter one, and the move is recorded.
+  heavier lane, never a lighter one, and the move is recorded. Amended (plan
+  2026-11-24-harness-lanes-waves, unit hl-lift): a move up from small needs one
+  of the six named [[lift reason]]s; `bin/unit-size.sh --at-least` refuses a
+  lift without `--because`.
+
+**lift reason**:
+(plan 2026-11-24-harness-lanes-waves, unit hl-lift) — the closed-set reason
+  that must accompany a [[unit lane]] move up, given as
+  `bin/unit-size.sh --at-least <floor> --because <reason>`. The six reasons are
+  `check-fail`, `check-escalate`, `no-check`, `pending-flag`, `join-conflict`
+  and `owner` (the owner asked). Any other value, or none, exits 2. The lane
+  record ends ` because=<reason>`. A prior `.fail` record already measures
+  `full`, so it needs no lift.
+  _Avoid_: lane lift, lift note
 
 **small-lane check**:
 the mechanical check that replaces the reviewer for a unit in the small
@@ -1986,6 +1999,9 @@ Retired (0.32.0): the channel is gone and `human-decision-gate.sh` is a stub tha
   a passing [[wave proof]] and one owner approval. Each unit is reviewed on its
   own; the units then merge through the [[join step]]. Outside a wave, units
   run one at a time. Not task-master's "wave end" (see [[dispatch checkpoint]]).
+  Amended (plan 2026-11-24-harness-lanes-waves, unit hl-wave-small): a small
+  unit may be in a wave, and its review is the mechanical check, not the
+  reviewer.
   _Avoid_: batch, parallel run
 
 **swarm**:
@@ -2004,9 +2020,11 @@ _Avoid_: agent-teams mode (that is the separate team-lead gear, not a swarm)
 (plan 2026-11-19-swarm-parallel, unit sp-docs) — the verdict of
   `bin/wave-proof.sh <contract>...`, which reads each contract's
   `## Affected files` and `## Depends on` and prints `proof: pass units=<ids>`
-  or `proof: fail <kind>` lines (width, gating-off, lane, release-file,
+  or `proof: fail <kind>` lines (width, gating-off, release-file,
   write-overlap, registry, test-read, order), or `proof: unmeasurable <why>`
-  when it cannot judge (for example outside git). It is read-only. The
+  when it cannot judge (for example outside git). It is read-only. Amended
+  (plan 2026-11-24-harness-lanes-waves, unit hl-wave-small): the `lane` kind is
+  gone, so a small unit may form a wave. The
   orchestrator re-runs it before fan-out and refuses on any fail. A
   `test-read` fail means one tracked test (a `tests/**/*.test.sh` or `.js` file
   outside `fixtures/`) is named or written by each of two units, bar a file
@@ -2034,8 +2052,10 @@ _Avoid_: agent-teams mode (that is the separate team-lead gear, not a swarm)
 **release file**:
 (plan 2026-11-19-swarm-parallel, unit sp-docs) — `CHANGELOG.md`,
   `.claude-plugin/plugin.json` or `package.json`, the files every release
-  edits. In a [[wave]] no content unit lists one; the wave proof fails a unit
-  that does (`proof: fail release-file`), and the join unit adds the entries.
+  edits. Amended (plan 2026-11-24-harness-lanes-waves, unit hl-wave-small): the
+  nested `*/CHANGELOG.md` and `*/.claude-plugin/plugin.json` also count. In a
+  [[wave]] no content unit lists one; the wave proof fails a unit that does
+  (`proof: fail release-file`), and the join unit adds the entries.
 
 **append-only registry**:
 (plan 2026-11-19-swarm-parallel, unit sp-docs) — a file that every unit adds

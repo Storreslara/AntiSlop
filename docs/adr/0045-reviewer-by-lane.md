@@ -28,3 +28,5 @@ In the A/B harness the reviewer ran 43 dispatches and returned PASS 43 of 43 tim
   - `--skip-worktree` files are missed by the dirty-tree test; closed by ADR-0046 except the submodule case, closed by rs-check.
   - Marker audits may list small units as having no marker, and `dispatch-hygiene.sh` H3 cannot detect a re-dispatch of a finished small unit.
 - Known stale text left for a later unit: `hooks/scripts/lib/stop-gate-core.sh` (~line 48) still prescribes a `defer:` redirect, and the protocol's "overwrite a flag" is loose because `flag` prepends.
+
+Amended (2026-11-24, plan 2026-11-24-harness-lanes-waves, unit hl-lift): `unit-size.sh --at-least <floor>` now requires `--because <reason>` from the closed set `check-fail`, `check-escalate`, `no-check`, `pending-flag`, `join-conflict` or `owner`. The Decision's `unit-size.sh --at-least medium` command exits 2 without it, so the lift is `--at-least medium --because <reason>`. The original text above is unchanged.
