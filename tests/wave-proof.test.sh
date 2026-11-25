@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wave-proof.sh (sp-proof): (wp-1) to (wp-17), each in a throwaway repo.
+# wave-proof.sh (sp-proof): (wp-1) to (wp-17), less (wp-4), and (hl-w1) to (hl-w5), each in a throwaway repo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WP="$ROOT/bin/wave-proof.sh"
