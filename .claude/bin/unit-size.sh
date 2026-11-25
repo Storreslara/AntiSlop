@@ -6,7 +6,8 @@
 # ends ` because=<reason>`.
 # Prints `lane: <small|medium|full> files=<n> reason=<word>`, writes .claude/bookkeeping/<unit>.lane and
 # <unit>.scope, exit 0, or 2 on bad arguments: no unit, a bad unit id, a bad --at-least floor, a missing or
-# unlisted --because, or anything after --contract <path>. Fails closed: anything it cannot measure is `full`.
+# unlisted --because, or anything after --contract <path>; also 2 when it cannot cd to the repository top.
+# Fails closed: anything it cannot measure is `full`.
 # The orchestrator may move a unit to a heavier lane than this prints, never to a lighter one.
 set -uo pipefail
 [ "$#" -ge 1 ] || { echo "usage: unit-size.sh <unit> [--at-least <medium|full> --because <reason>] (--contract <path> | -- <path>...)" >&2; exit 2; }
