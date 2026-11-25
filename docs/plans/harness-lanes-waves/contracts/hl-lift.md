@@ -20,11 +20,22 @@ A lane lift names its reason. Depends on hl-wave-small (the wave prose below nee
 - `agents/spec-master.md`, `bin/wave-proof.sh`
 
 ## Acceptance criteria
-1. run: `bash tests/unit-size.test.sh 2>&1 | grep -cE '^OK +\(hl-l[1-4]\)'` prints `4`: (hl-l1) no `--because` exits 2, no `.lane`; (hl-l2) `--because instinct` exits 2; (hl-l3) all six reasons print and record `reason=at-least because=<reason>`; (hl-l4) both orchestrator copies hold the new command, the "own reading of its risk" sentence and `(N22)`.
+1. run: `bash tests/unit-size.test.sh 2>&1 | grep -cE '^OK +\(hl-l[1-4]\)'`
+   exit: 0
+   stdout: `4`
+   checks: (hl-l1) no `--because` exits 2, no `.lane`; (hl-l2) `--because instinct` exits 2; (hl-l3) all six reasons print and record `reason=at-least because=<reason>`; (hl-l4) both orchestrator copies hold the new command, the "own reading of its risk" sentence and `(N22)`.
    mutation: accept any word after `--because` → (hl-l2) FAIL.
-2. run: `bash tests/unit-size.test.sh >/dev/null 2>&1; echo $?` prints `0`.
+2. run: `bash tests/unit-size.test.sh >/dev/null 2>&1`
+   exit: 0
+   stdout: empty
    mutation: put the old rv-o4 command back → exit 1.
-3. run: `for t in stop-gate prompt-diet-pins unit-scope-prose knowledge-writes; do bash tests/$t.test.sh >/dev/null 2>&1 || echo "$t"; done` prints nothing.
+3. run: `for t in stop-gate prompt-diet-pins unit-scope-prose knowledge-writes; do bash tests/$t.test.sh >/dev/null 2>&1 || echo "$t"; done`
+   exit: 0
+   stdout: empty
    mutation: delete `flag left by its writer's stop (it overrides` → prints `stop-gate`.
-4. run: `grep -c '^## N22: why a lift needs a named reason' docs/orchestrator-rationale.md` prints `1`.
-5. run: `bash tests/validate.sh 2>&1 | grep -E '^Counts:'` shows `FAIL=0`.
+4. run: `grep -c '^## N22: why a lift needs a named reason' docs/orchestrator-rationale.md`
+   exit: 0
+   stdout: `1`
+5. run: `bash tests/validate.sh 2>&1 | grep -cE '^Counts: .*FAIL=0( |$)'` (Bash tool timeout 600000)
+   exit: 0
+   stdout: `1`

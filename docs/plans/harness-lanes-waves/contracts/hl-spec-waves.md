@@ -16,11 +16,21 @@ Keep every existing sentence of the bullet. New `tests/spec-waves-prose.test.sh`
 - `.claude-plugin/plugin.json`, `package.json`
 
 ## Acceptance criteria
-1. run: `bash tests/spec-waves-prose.test.sh 2>&1 | grep -cE '^OK +\(hl-s[1-5]\)'` prints `5`.
-   mutation: delete "Name an order dependency only when one unit reads what another writes." → prints `4`, exit 1.
-2. run: `tr -s ' \n' ' ' < agents/spec-master.md | grep -cF 'on fail or unmeasurable, split it, never force it'` prints `1`.
-   mutation: rewrite that existing sentence → prints `0`.
-3. run: `grep -c 'bash tests/spec-waves-prose.test.sh' tests/validate.sh` prints `1`.
-   mutation: drop the registration → prints `0`.
-4. run: `sed -n '/^## \[Unreleased\]/,/^## \[[0-9]/p' CHANGELOG.md | grep -c '(hl-spec-waves)'` prints `1`.
-5. run: `bash tests/validate.sh 2>&1 | grep -E '^Counts:'` shows `FAIL=0`.
+1. run: `bash tests/spec-waves-prose.test.sh 2>&1 | grep -cE '^OK +\(hl-s[1-5]\)'`
+   exit: 0
+   stdout: `5`
+   mutation: delete "Name an order dependency only when one unit reads what another writes." → prints `4`.
+2. run: `tr -s ' \n' ' ' < agents/spec-master.md | grep -cF 'on fail or unmeasurable, split it, never force it'`
+   exit: 0
+   stdout: `1`
+   mutation: rewrite that existing sentence → prints `0`, exit 1.
+3. run: `grep -c 'bash tests/spec-waves-prose.test.sh' tests/validate.sh`
+   exit: 0
+   stdout: `1`
+   mutation: drop the registration → prints `0`, exit 1.
+4. run: `sed -n '/^## \[Unreleased\]/,/^## \[[0-9]/p' CHANGELOG.md | grep -c '(hl-spec-waves)'`
+   exit: 0
+   stdout: `1`
+5. run: `bash tests/validate.sh 2>&1 | grep -cE '^Counts: .*FAIL=0( |$)'` (Bash tool timeout 600000)
+   exit: 0
+   stdout: `1`
