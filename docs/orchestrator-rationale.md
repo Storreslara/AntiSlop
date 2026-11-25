@@ -88,4 +88,8 @@ User decision, 2026-11-01: the reviewer runs on medium and full units only. In t
 
 In the A/B run the explorer was dispatched 10 times on 460-line repos, at $0.60 and 33 s each, to map code the orchestrator could read directly. `unit-bookkeeping.sh repo` decides: a repo with 10 or fewer tracked files, or fewer than 1,000 lines, outside `.claude/` and `docs/plans/`, prints `repo: small` and the medium lane skips the explorer. Anything the command cannot measure counts as `large`, so the explorer still runs.
 
+## N22: why a lift needs a named reason (from "Lane routing")
+
+Owner RULING, 2026-11-24: stop lifting small-lane units on instinct. `.claude/orchestrator-rulings.log` holds the judgment lifts: v2-oneline ("shipped hashed file, prior units had reviewer-found defects"), v2-statusline-tests and v2-hook-tests ("vacuity risk"), cg-consume ("double-load risk, reviewer wanted"), each a RULING, and others made with no RULING at all. Each cost a reviewer dispatch on a unit the mechanical check had not failed. `unit-size.sh --at-least` now refuses a lift without `--because` and one of six reasons: `check-fail`, `check-escalate`, `no-check`, `pending-flag`, `join-conflict` or `owner`. Each is a signal a script produced or the owner gave, never the orchestrator's own reading of risk. A prior `.fail` record needs no lift because `unit-size.sh` already measures `full` for it (`reason=fail-record`). The lane record ends ` because=<reason>`, so the lifts can be audited.
+
 Every re-dispatch carries the defect history or the fix contract. You have no Write/Edit tool: every file change goes to the lead-programmer.

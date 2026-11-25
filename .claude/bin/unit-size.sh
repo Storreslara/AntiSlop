@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 # unit-size.sh (st-u4): the lane for one unit, from its PLANNED scope, before any work is dispatched.
-# Usage: unit-size.sh <unit> [--at-least <medium|full>] --contract <path> | unit-size.sh <unit> [--at-least <medium|full>] -- <path>...
-# --at-least lifts the printed lane to the heavier of the measured lane and the floor (reason=at-least).
+# Usage: unit-size.sh <unit> [--at-least <medium|full> --because <reason>] --contract <path> | ... -- <path>...
+# --at-least lifts the printed lane to the heavier of the measured lane and the floor (reason=at-least) and
+# needs --because: check-fail, check-escalate, no-check, pending-flag, join-conflict or owner. A lifted line
+# ends ` because=<reason>`.
 # Prints `lane: <small|medium|full> files=<n> reason=<word>`, writes .claude/bookkeeping/<unit>.lane and
 # <unit>.scope, exit 0 (2 only on a bad unit id). Fails closed: anything it cannot measure is `full`.
 # The orchestrator may move a unit to a heavier lane than this prints, never to a lighter one.
 set -uo pipefail
-[ "$#" -ge 1 ] || { echo "usage: unit-size.sh <unit> [--at-least <medium|full>] (--contract <path> | -- <path>...)" >&2; exit 2; }
+[ "$#" -ge 1 ] || { echo "usage: unit-size.sh <unit> [--at-least <medium|full> --because <reason>] (--contract <path> | -- <path>...)" >&2; exit 2; }
 unit="$1"; shift
 [[ "$unit" =~ ^[A-Za-z0-9][A-Za-z0-9._#-]{0,63}$ ]] || { echo "unit-size: bad unit id: $unit" >&2; exit 2; }
-floor=""
+floor=""; because=""
 if [ "${1:-}" = --at-least ]; then
   case "${2:-}" in medium|full) floor="$2"; shift 2 ;; *) echo "unit-size: --at-least takes medium or full" >&2; exit 2 ;; esac
+  [ "${1:-}" = --because ] || { echo "unit-size: --at-least needs --because <reason>" >&2; exit 2; }
+  case "${2:-}" in check-fail|check-escalate|no-check|pending-flag|join-conflict|owner) because="$2"; shift 2 ;;
+    *) echo "unit-size: --because takes check-fail, check-escalate, no-check, pending-flag, join-conflict or owner" >&2; exit 2 ;; esac
 fi
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || top="$PWD"
@@ -23,6 +28,7 @@ emit() { # <lane> <n> <reason>
   local lane="$1" reason="$3" line
   case "$floor:$lane" in medium:small) lane=medium; reason=at-least ;; full:small|full:medium) lane=full; reason=at-least ;; esac
   line="lane: $lane files=$2 reason=$reason"
+  [ "$reason" = at-least ] && line="$line because=$because"
   mkdir -p "$dot/bookkeeping" && printf '%s\n' "$line" > "$dot/bookkeeping/$unit.lane" \
     && cp "$W/entries" "$dot/bookkeeping/$unit.scope"
   echo "$line"; exit 0

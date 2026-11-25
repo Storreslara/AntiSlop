@@ -161,16 +161,35 @@ mkdir -p "$T/lonely/hooks/scripts/lib" && cp "$ROOT/hooks/scripts/lib/sensitive-
 [ "$(bash "$T/lonely/bin/unit-size.sh" u1 -- src/a.js)" = 'lane: full files=0 reason=unmeasurable' ] && ok "(j) library empty -> full" || bad "(j) library empty"
 
 # (rv-a) --at-least lifts the lane to the heavier of the measured lane and the floor.
-is "(rv-a1) small lifted to medium" 'lane: medium files=1 reason=at-least' ra1 --at-least medium -- src/a.js
-[ "$(cat "$BK/ra1.lane")" = 'lane: medium files=1 reason=at-least' ] && ok "(rv-a1) lifted lane recorded" || bad "(rv-a1) lane record"
-is "(rv-a2) a full lane stays full" 'lane: full files=1 reason=sensitive' ra2 --at-least medium -- hooks/x.sh
-is "(rv-a2) a medium lane is not lifted by a medium floor" 'lane: medium files=5 reason=paths' ra2 --at-least medium -- a.js b.js c.js d.js e.js
-bash "$US" ra3 --at-least huge -- src/a.js >/dev/null 2>&1; rc=$?
+is "(rv-a1) small lifted to medium" 'lane: medium files=1 reason=at-least because=owner' ra1 --at-least medium --because owner -- src/a.js
+[ "$(cat "$BK/ra1.lane")" = 'lane: medium files=1 reason=at-least because=owner' ] && ok "(rv-a1) lifted lane recorded" || bad "(rv-a1) lane record"
+is "(rv-a2) a full lane stays full" 'lane: full files=1 reason=sensitive' ra2 --at-least medium --because owner -- hooks/x.sh
+is "(rv-a2) a medium lane is not lifted by a medium floor" 'lane: medium files=5 reason=paths' ra2 --at-least medium --because owner -- a.js b.js c.js d.js e.js
+bash "$US" ra3 --at-least huge --because owner -- src/a.js >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && [ ! -e "$BK/ra3.lane" ] && ok "(rv-a3) a bad floor exits 2, no file" || bad "(rv-a3) bad floor: rc=$rc"
 
 printf '## Affected files\n- `src/a.js`\n' > "$T/c.md"
-bash "$US" ra4 --contract "$T/c.md" --at-least medium >/dev/null 2>&1; rc=$?
+bash "$US" ra4 --at-least medium --because owner --contract "$T/c.md" extra >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && [ ! -e "$BK/ra4.lane" ] && [ ! -e "$BK/ra4.scope" ] && ok "(rv-a4) an argument after --contract <path> exits 2, no file" || bad "(rv-a4) rc=$rc"
+
+# (hl-l) a lift names one of six reasons.
+bash "$US" l1 --at-least medium -- src/a.js >/dev/null 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -e "$BK/l1.lane" ] && [ ! -e "$BK/l1.scope" ] && ok "(hl-l1) no --because exits 2, no file" || bad "(hl-l1) rc=$rc"
+bash "$US" l2 --at-least medium --because instinct -- src/a.js >/dev/null 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -e "$BK/l2.lane" ] && ok "(hl-l2) an unlisted reason exits 2, no file" || bad "(hl-l2) rc=$rc"
+l3=1
+for r in check-fail check-escalate no-check pending-flag join-conflict owner; do
+  w="lane: medium files=1 reason=at-least because=$r"
+  [ "$(bash "$US" l3 --at-least medium --because "$r" -- src/a.js)" = "$w" ] && [ "$(cat "$BK/l3.lane")" = "$w" ] || l3=0
+done
+[ "$l3" = 1 ] && ok "(hl-l3) all six reasons print and record because=" || bad "(hl-l3) a reason was not recorded"
+l4=1
+for f in agents/orchestrator.md .claude/agents/orchestrator.md; do
+  for n in 'unit-size.sh <task-id> --at-least medium --because <reason> --contract <file>' 'never on your own reading of its risk' '(N22)'; do
+    tr -s ' \n' ' ' < "$ROOT/$f" | grep -qF -- "$n" || l4=0
+  done
+done
+[ "$l4" = 1 ] && ok "(hl-l4) both orchestrator copies hold the command, the sentence and (N22)" || bad "(hl-l4) orchestrator prose missing"
 
 # (k) prose: the orchestrator routes on the lane, downgrade-only, medium lane without spec-master.
 flat() { tr -s ' \n' ' ' < "$1"; }
@@ -189,7 +208,7 @@ for f in agents/orchestrator.md .claude/agents/orchestrator.md; do
   # (rv-o) small-lane units skip the reviewer: the check, its report, the lane floor, the scribe's open: line.
   for p in '(rv-o1)|bash .claude/bin/unit-bookkeeping.sh check <task-id> <baseline>' \
            '(rv-o2)|report `unchecked-by-reviewer (small lane): precheck PASS`' \
-           '(rv-o4)|unit-size.sh <task-id> --at-least medium --contract <file>' \
+           '(rv-o4)|unit-size.sh <task-id> --at-least medium --because <reason> --contract <file>' \
            '(rv-o5)|its issue stays open: put it and its `check:` line on your `open:` line'; do
     flat "$ROOT/$f" | grep -qF -- "${p#*|}" && ok "${p%%|*} $f: ${p#*|}" || bad "${p%%|*} $f missing: ${p#*|}"
   done

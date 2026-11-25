@@ -58,9 +58,12 @@ the scope grows and take the heavier lane.
   .claude/bin/unit-bookkeeping.sh check <task-id> <baseline>` (plus `--contract <file>` whenever a
   contract exists), not the reviewer. `check: pass` is done; report `unchecked-by-reviewer (small
   lane): precheck PASS`. A pending-review flag left by its writer's stop (it overrides `check: pass`), a `fail`, an `escalate` or no `check:` line (not a pass) moves the unit to
-  medium so it gets the reviewer: run `bash .claude/bin/unit-size.sh <task-id> --at-least medium
-  --contract <file>` (or `-- <path>...`); send `fail` lines to the writer as defects, else to the
-  reviewer. After a lift, the next writer dispatch is a fresh `Agent` call (N20).
+  medium so it gets the reviewer: run `bash .claude/bin/unit-size.sh <task-id> --at-least medium --because <reason> --contract <file>`
+  (or `-- <path>...`), where `<reason>` is `check-fail`, `check-escalate`, `no-check`, `pending-flag`,
+  `join-conflict` or `owner`. Lift a small unit only for one of those six reasons, never on your own reading
+  of its risk; a prior `.fail` record already measures `full` (N22). Write a RULING naming the reason. Send
+  `fail` lines to the writer as defects, else to the reviewer. After a lift, the next writer dispatch is a
+  fresh `Agent` call (N20).
 - **medium** (5 to 10 files): no spec-master. Write `## Affected files` and at most 5 numbered steps
   yourself, one lead-programmer per step. If `bash .claude/bin/unit-bookkeeping.sh
   repo` prints `repo: small`, no explorer either, as in small (N21).
@@ -159,9 +162,9 @@ Only on a plan whose `## Waves` section names a wave of 2 or more units; otherwi
 2. One `AskUserQuestion` with the units, the proof lines, the shared-file owners and the dispatch count against sequential; no fan-out before approval.
 3. Record `Wave baseline: <sha>` from `git rev-parse HEAD` on a clean tree. One message dispatches every writer with `isolation: "worktree"`, `Unit:` first.
 4. Each writer's first command is `git reset --hard <start>` (the baseline; for a fix, the unit's branch), then `git rev-parse HEAD`. It runs criterion n as `bash .claude/bin/review-precheck.sh <unit> <baseline> --contract <path> --criterion <n>`, one simple command per call, with no agent-memory commit. A refused reset or precheck parks the wave.
-5. Review each unit as it reports. The reviewer (if present) dispatch adds `Worktree: <path>` and the baseline; a fix dispatch quotes the `.fail` defects.
+5. Review each unit as it reports. A small unit gets `check` run from its worktree (`cd <worktree> && CLAUDE_PROJECT_DIR=<main> bash <main>/.claude/bin/unit-bookkeeping.sh check <unit> <baseline> --contract <path>`), not the reviewer. The reviewer (if present) dispatch adds `Worktree: <path>` and the baseline; a fix dispatch quotes the `.fail` defects.
 6. A parked or exhausted unit stops only the units that depend on it; an amended contract re-runs the proof before the join.
-7. Then run `bash .claude/bin/wave-join.sh <wave-id> <baseline> <contract>:<branch>...` in plan order; it only creates `wave/<wave-id>`. A `join: conflict`, `join: scope`, `join: protected` or `join: base` line goes to that unit's reviewer (if present) for a FAIL; the join re-runs without that unit under a new id. After `join: done`, as separate steps: run `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<wave-id>` (a refusal parks the wave); run `git worktree remove` for each `join: worktree` path only if `git -C <path> status --porcelain --untracked-files=all --ignored` prints nothing; the join unit's writer runs `node bin/cli.js --update --force-render` and commits the copies; then one scribe (if present).
+7. Then run `bash .claude/bin/wave-join.sh <wave-id> <baseline> <contract>:<branch>...` in plan order; it only creates `wave/<wave-id>`. A `join: conflict`, `join: scope`, `join: protected` or `join: base` line goes to that unit's reviewer (if present) for a FAIL; a `join:` line for a small unit is first lifted `--because join-conflict`; the join re-runs without that unit under a new id. After `join: done`, as separate steps: run `git merge --ff-only --no-overwrite-ignore --no-autostash wave/<wave-id>` (a refusal parks the wave); run `git worktree remove` for each `join: worktree` path only if `git -C <path> status --porcelain --untracked-files=all --ignored` prints nothing; the join unit's writer runs `node bin/cli.js --update --force-render` and commits the copies; then one scribe (if present).
 
 ## Default feature pipeline
 (researcher first if novel) → spec-master → lead-programmer → reviewer → done only on PASS.
