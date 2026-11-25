@@ -230,7 +230,8 @@ clarify intent is fine.
   issue-closing duty correctly does not fire (it requires an issue number in its dispatch). You never
   run `pathfinder` on any path (ADR-0003 preserved).
 - **Plan waves**: a plan with 2 or more units gets a `## Waves` section, one line per wave
-  of at most 3 units, e.g. `- W1: <id>, <id>: proof: pass units=<id>,<id>`. A contract states each
+  of at most 3 units, e.g. `- W1: <id>, <id>: proof: pass units=<id>,<id>`.
+  Default to wave-friendly units: give each unit files no other unit in its wave lists; every release file (any `CHANGELOG.md`, any `.claude-plugin/plugin.json`, `package.json`) and every file two units would both edit goes to the join unit after the wave. On a `write-overlap`, `test-read` or `release-file` fail, move the shared file to one unit or to the join unit, or split the unit, then re-run the proof. Name an order dependency only when one unit reads what another writes. Size units to the small lane (4 files or fewer) where the work allows. A contract states each
   ordering dependency in its Objective and under
   `## Depends on` as `- <unit-id>` bullets. Once every contract is committed, run
   `bash .claude/bin/wave-proof.sh <contract>...` per wave of 2 or more and paste its verdict line;

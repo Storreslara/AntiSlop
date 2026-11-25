@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **spec-master plans for waves by default (hl-spec-waves).** The "Plan waves" bullet tells spec-master to give each unit files no other unit lists, send release files and shared files to the join unit, fix a `write-overlap`, `test-read` or `release-file` fail by moving or splitting, name an order dependency only for read-after-write, and size units to the small lane; `tests/spec-waves-prose.test.sh` pins the five sentences in both copies.
 - **A lane lift names its reason (hl-lift).** `bin/unit-size.sh --at-least` needs `--because check-fail|check-escalate|no-check|pending-flag|join-conflict|owner` (anything else exits 2 and writes nothing) and a lifted lane line ends ` because=<reason>`; the orchestrator's lane routing and wave dispatch carry the rule, with rationale N22.
 - **Small units form a wave (hl-wave-small).** `bin/wave-proof.sh` no longer fails a wave for `lane` (it no longer calls `unit-size.sh`) and treats `*/CHANGELOG.md` and `*/.claude-plugin/plugin.json` as release files; `tests/wave-proof.test.sh` checks both and that `unit-bookkeeping.sh check` works from a worktree.
 - **context-guard plugin skeleton (cg-scaffold).** `context-guard/` holds the manifest (`warnAtPercent` 70, `autoAtPercent` 80), `hooks/hooks.json` (one module, one SessionStart `clear` hook), stub `register.tsx` and `consume-handoff.sh`, README, CHANGELOG and a scaffold test; `tests/validate.sh` runs `claude plugin validate` and `claude plugin test` on it, or prints SKIP without a `claude` binary.

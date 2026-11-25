@@ -1668,6 +1668,15 @@ else
 fi
 
 echo
+echo "== tests/spec-waves-prose.test.sh: spec-master plans for waves by default =="
+if bash tests/spec-waves-prose.test.sh; then
+  echo "OK   tests/spec-waves-prose.test.sh"
+else
+  echo "FAIL tests/spec-waves-prose.test.sh"
+  fail=1
+fi
+
+echo
 echo "== tests/statusline.test.sh: the status line colours the context bar by model threshold =="
 if bash tests/statusline.test.sh; then
   echo "OK   tests/statusline.test.sh"
