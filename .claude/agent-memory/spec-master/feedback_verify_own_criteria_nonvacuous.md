@@ -362,3 +362,13 @@ See [[feedback-no-forced-changes]], [[feedback-baselines-expire]],
 [[verify-deferred-issue-premises]],
 [[docs-units-need-claim-anchored-criteria]], and
 [[project-drift-check-idiom-broken]].
+
+**Trap 14 (2026-11-24, hl-wave-small FAIL):** criteria written as prose
+("run: `cmd` prints `5`") with no indented `exit:`/`stdout:` lines are
+unreadable by `review-precheck.sh`: `crit_items` cuts the command at the
+LAST backtick on the run line (gluing the prose in) and reads want=none, so
+every criterion FAILs even on correct code, costing a full review round.
+Write `N. run: \`cmd\`` with nothing after the closing backtick except
+`(Bash tool timeout 600000)`, then `   exit: N` and `   stdout: \`x\`|empty`.
+Verify by running `review-precheck.sh <unit> <commit-with-contract>
+--contract <path> --criterion <n>` on each criterion before handoff.
