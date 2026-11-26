@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Small lane wording and cd-failure test (hl-notes).** `agents/orchestrator.md` Lane routing reads "small (1 to 4 files)", pinned in `tests/unit-size.test.sh`, which also gains `(hl-cd)`: `bin/unit-size.sh` exits 2 with no lane line when it cannot cd to the repository top.
 - **Lane wording gaps (hl-gaps).** The `bin/unit-size.sh` header also names the cd-failure exit 2, and spec-master's small-lane sentence reads "1 to 4 files, no sensitive path" (an empty entry list is `full`); S4 in `tests/spec-waves-prose.test.sh` pins it.
 - **Lane wording follow-ups (hl-followups).** The `bin/unit-size.sh` header lists every exit-2 case, spec-master's small-lane sentence names the four conditions (pinned as S4 in `tests/spec-waves-prose.test.sh`), and the `tests/wave-proof.test.sh` header names the wp and hl-w checks it runs.
 - **spec-master plans for waves by default (hl-spec-waves).** The "Plan waves" bullet tells spec-master to give each unit files no other unit lists, send release files and shared files to the join unit, fix a `write-overlap`, `test-read` or `release-file` fail by moving or splitting, name an order dependency only for read-after-write, and size units to the small lane; `tests/spec-waves-prose.test.sh` pins the five sentences in both copies.

@@ -51,7 +51,7 @@ or the same with `-- <path>...` (the `## Affected files` paths). It prints
 `lane: <small|medium|full> files=<n> reason=<word>`. A missing script, a non-zero exit or any other output
 is `full` too. You may move a unit to a heavier lane than it prints, never to a lighter one. Re-run it when
 the scope grows and take the heavier lane.
-- **small** (4 files or fewer): no spec-master and no explorer first. List the named paths and their
+- **small** (1 to 4 files): no spec-master and no explorer first. List the named paths and their
   tests under `## Affected files`, with `## Pre-resolved context` reading `none (small lane: read the
   listed files yourself)`. In subagent-orchestrator mode only, on ready-for-review run `bash
   .claude/bin/unit-bookkeeping.sh check <task-id> <baseline>` (plus `--contract <file>` whenever a

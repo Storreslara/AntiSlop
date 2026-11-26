@@ -191,6 +191,11 @@ for f in agents/orchestrator.md .claude/agents/orchestrator.md; do
 done
 [ "$l4" = 1 ] && ok "(hl-l4) both orchestrator copies hold the command, the sentence and (N22)" || bad "(hl-l4) orchestrator prose missing"
 
+# (hl-cd) a repository top it cannot cd to exits 2.
+cdd="$(mktemp -d)"
+out="$(cd "$cdd" && rmdir "$cdd" && bash "$US" u1 -- src/a.js 2>"$T/cd.err")"; rc=$?
+[ "$rc" = 2 ] && [ -z "$out" ] && grep -qF "cd: $cdd" "$T/cd.err" && ok "(hl-cd) a failed cd exits 2, no lane line" || bad "(hl-cd) rc=$rc out=$out"
+
 # (k) prose: the orchestrator routes on the lane, downgrade-only, medium lane without spec-master.
 flat() { tr -s ' \n' ' ' < "$1"; }
 for f in agents/orchestrator.md .claude/agents/orchestrator.md; do
@@ -198,6 +203,7 @@ for f in agents/orchestrator.md .claude/agents/orchestrator.md; do
            'You may move a unit to a heavier lane than it prints, never to a lighter one.' \
            'A missing script, a non-zero exit or any other output is `full` too.' \
            'no spec-master and no explorer first' \
+           '- **small** (1 to 4 files): no spec-master and no explorer first.' \
            'Write `## Affected files` and at most 5 numbered steps yourself' \
            'A request that needs more than 5 steps is `full`.' \
            'outside the small lane (see "Lane routing"), spawn `explorer` first' \

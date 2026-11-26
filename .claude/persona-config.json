@@ -41,7 +41,7 @@
     }
   },
   "fileHashes": {
-    ".claude/agents/orchestrator.md": "ef5600f6838763787cb1fbc89504f00604f223cafc42c482273b4070ef2da360",
+    ".claude/agents/orchestrator.md": "4b79b32e62a546d8bc5edca2c2d1131ae58c92e4a7b6101fe6282656a88925e0",
     ".claude/agents/explorer.md": "65de27256eb4b834249e25e01829ca307e51761821931b7e1f82e20b68ea4ad9",
     ".claude/agents/lead-programmer.md": "f7ca58f0441ee1665cea538e3b8b598029a74dc50de7eef1f0ba573197233b28",
     ".claude/agents/spec-master.md": "66dbef6ba0e818b18649b5cdfeccec1f48b712549be19778933e03063bfd0678",
